@@ -227,7 +227,7 @@ func (t *devicesTab) group() {
 }
 
 func (t *devicesTab) edit(existing *catalog.Device) {
-	d := catalog.Device{Vendor: "hikvision", HTTPPort: 80, RTSPPort: 554, ClockAuto: true}
+	d := catalog.Device{Vendor: "hikvision", HTTPPort: 80, RTSPPort: 554, ClockAuto: true, ClockOffsetMin: 180} // Kuwait UTC+3, no DST
 	if existing != nil {
 		d = *existing
 	}
