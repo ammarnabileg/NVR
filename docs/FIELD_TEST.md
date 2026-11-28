@@ -56,3 +56,8 @@ nvrprobe -host <IP> -user <USER> -channel ip:1 urls -at "YYYY-MM-DD 10:15"
 | | | Playback starttime | | |
 | | | Pause عبر RTSP | | |
 | | | حد الجلسات | | |
+
+## الأجهزة المُبلَّغ عنها (لم تُختبر بعد)
+| الموديل | Firmware | Encoding | Web | القنوات المستخدمة | الحالة |
+|---|---|---|---|---|---|
+| DS-9664NI-I16 | V4.61.025 build 220905 | V5.0 build 220905 | V4.5.0 build 220817 | 56 / 64 | بيانات من المشغّل، لم يُشغَّل عليه التطبيق |
