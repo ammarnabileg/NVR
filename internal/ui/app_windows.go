@@ -1,0 +1,205 @@
+//go:build windows
+
+// Package ui is the Win32 (lxn/walk) desktop UI, Arabic RTL. Video tiles are
+// plain child windows whose HWND is handed to libmpv ("wid"); Go never
+// touches decoded frames.
+package ui
+
+import (
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/lxn/walk"
+	. "github.com/lxn/walk/declarative"
+	"github.com/lxn/win"
+
+	"github.com/ammarnabileg/nvr/internal/catalog"
+	"github.com/ammarnabileg/nvr/internal/diag"
+	"github.com/ammarnabileg/nvr/internal/live"
+	"github.com/ammarnabileg/nvr/internal/media"
+	"github.com/ammarnabileg/nvr/internal/provider"
+)
+
+type App struct {
+	Cat      *catalog.Service
+	Diag     *diag.Registry
+	NewVideo media.Factory
+	MediaErr error // non-nil when libmpv is missing: management still works
+
+	mw   *walk.MainWindow
+	tabs *walk.TabWidget
+
+	dev      *devicesTab
+	lv       *liveTab
+	pb       *playbackTab
+	diagText *walk.TextEdit
+	stop     chan struct{}
+}
+
+// Resolve maps a camera id to its connector, config and channel.
+func (a *App) Resolve(cameraID string) (live.Target, error) {
+	c, err := a.Cat.Camera(cameraID)
+	if err != nil {
+		return live.Target{}, err
+	}
+	d, err := a.Cat.Device(c.DeviceID)
+	if err != nil {
+		return live.Target{}, err
+	}
+	p, err := provider.Get(d.Vendor)
+	if err != nil {
+		return live.Target{}, err
+	}
+	cfg, err := a.Cat.Config(d)
+	if err != nil {
+		return live.Target{}, provider.Errorf(provider.KindAuth, err, "credential for %s", d.Name)
+	}
+	return live.Target{DeviceID: d.ID, Provider: p, Config: cfg, Channel: c.Channel()}, nil
+}
+
+func (a *App) Run() error {
+	a.stop = make(chan struct{})
+	a.dev = &devicesTab{app: a}
+	a.lv = &liveTab{app: a}
+	a.pb = &playbackTab{app: a}
+	err := MainWindow{
+		AssignTo:           &a.mw,
+		Title:              "عارض أجهزة NVR",
+		MinSize:            Size{Width: 1100, Height: 700},
+		Size:               Size{Width: 1400, Height: 900},
+		RightToLeftLayout:  true,
+		RightToLeftReading: true,
+		Layout:             VBox{MarginsZero: true},
+		Children: []Widget{
+			TabWidget{
+				AssignTo: &a.tabs,
+				Pages: []TabPage{
+					a.dev.page(),
+					a.lv.page(),
+					a.pb.page(),
+					{
+						Title:  "التشخيص",
+						Layout: VBox{},
+						Children: []Widget{
+							TextEdit{AssignTo: &a.diagText, ReadOnly: true, VScroll: true, Font: Font{Family: "Consolas", PointSize: 9}},
+						},
+					},
+				},
+			},
+		},
+	}.Create()
+	if err != nil {
+		return err
+	}
+	a.dev.init()
+	a.lv.init()
+	a.pb.init()
+	a.tabs.CurrentIndexChanged().Attach(a.onTab)
+	a.mw.Closing().Attach(func(canceled *bool, _ walk.CloseReason) {
+		close(a.stop)
+		a.lv.leave()
+		a.pb.leave()
+	})
+	go a.ticker()
+	if a.MediaErr != nil {
+		walk.MsgBox(a.mw, "محرك الفيديو غير متوفر",
+			"تعذّر تحميل libmpv-2.dll. يمكنك إدارة الأجهزة والقنوات، لكن العرض والمراجعة معطّلان.\r\n"+
+				"ضع libmpv-2.dll (x64) بجوار الملف التنفيذي ثم أعد التشغيل.\r\n\r\n"+a.MediaErr.Error(), walk.MsgBoxIconWarning)
+	}
+	a.mw.Run()
+	return nil
+}
+
+func (a *App) onTab() {
+	switch a.tabs.CurrentIndex() {
+	case 1:
+		a.pb.leave()
+		a.lv.enter()
+	case 2:
+		a.lv.leave()
+		a.pb.enter()
+	default:
+		// leaving video screens releases every session
+		a.lv.leave()
+		a.pb.leave()
+	}
+}
+
+func (a *App) ticker() {
+	t := time.NewTicker(400 * time.Millisecond)
+	defer t.Stop()
+	n := 0
+	for {
+		select {
+		case <-a.stop:
+			return
+		case <-t.C:
+			n++
+			a.mw.Synchronize(func() {
+				a.pb.tick()
+				if n%5 == 0 {
+					a.refreshDiag()
+				}
+			})
+		}
+	}
+}
+
+func (a *App) refreshDiag() {
+	names := map[string]string{}
+	if ds, err := a.Cat.Devices(); err == nil {
+		for _, d := range ds {
+			names[d.ID] = d.Name
+		}
+	}
+	rep := a.Diag.Report(func(id string) string {
+		if n := names[id]; n != "" {
+			return n
+		}
+		return id
+	})
+	if a.MediaErr != nil {
+		rep = "محرك الفيديو: غير متوفر — " + a.MediaErr.Error() + "\r\n" + rep
+	} else {
+		rep = "محرك الفيديو: libmpv (hwdec=" + media.HWDec + ")\r\n" + rep
+	}
+	if a.diagText.Text() != rep {
+		a.diagText.SetText(rep)
+	}
+	log.Print(rep)
+}
+
+func (a *App) errBox(title string, err error) {
+	walk.MsgBox(a.mw, title, Describe(err), walk.MsgBoxIconError)
+}
+
+// Describe turns a classified error into operator-facing Arabic text.
+func Describe(err error) string {
+	if err == nil {
+		return ""
+	}
+	msg := map[provider.ErrKind]string{
+		provider.KindOffline:       "الجهاز غير متصل أو لا يمكن الوصول إليه",
+		provider.KindAuth:          "اسم المستخدم أو كلمة المرور غير صحيحة",
+		provider.KindPermission:    "صلاحية الحساب غير كافية",
+		provider.KindNotSupported:  "الوظيفة غير مدعومة على هذا الجهاز",
+		provider.KindSessionLimit:  "تم بلوغ حد الجلسات على الجهاز",
+		provider.KindNoRecording:   "لا يوجد تسجيل",
+		provider.KindNativeMissing: "مكتبة الفيديو غير مثبتة",
+	}[provider.KindOf(err)]
+	if msg == "" {
+		msg = "خطأ"
+	}
+	return fmt.Sprintf("%s\r\n(%v)", msg, err)
+}
+
+// noMirror removes the inherited RTL mirroring from a window so video
+// surfaces and the timeline are not horizontally flipped.
+func noMirror(w walk.Window) {
+	h := w.Handle()
+	ex := win.GetWindowLong(h, win.GWL_EXSTYLE)
+	ex &^= win.WS_EX_LAYOUTRTL
+	ex |= win.WS_EX_NOINHERITLAYOUT
+	win.SetWindowLong(h, win.GWL_EXSTYLE, ex)
+}

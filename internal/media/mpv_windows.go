@@ -1,0 +1,302 @@
+//go:build windows
+
+package media
+
+// libmpv binding via the documented C client API (mpv/client.h), loaded at
+// runtime with LoadLibrary so the app starts (and the management screen
+// works) even when libmpv-2.dll is missing. No cgo required.
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
+	"unsafe"
+
+	"github.com/ammarnabileg/nvr/internal/provider"
+)
+
+var (
+	dll            = syscall.NewLazyDLL("libmpv-2.dll")
+	pCreate        = dll.NewProc("mpv_create")
+	pInitialize    = dll.NewProc("mpv_initialize")
+	pSetOptStr     = dll.NewProc("mpv_set_option_string")
+	pSetPropStr    = dll.NewProc("mpv_set_property_string")
+	pGetPropStr    = dll.NewProc("mpv_get_property_string")
+	pCommand       = dll.NewProc("mpv_command")
+	pFree          = dll.NewProc("mpv_free")
+	pWaitEvent     = dll.NewProc("mpv_wait_event")
+	pWakeup        = dll.NewProc("mpv_wakeup")
+	pTermDestroy   = dll.NewProc("mpv_terminate_destroy")
+	pErrorString   = dll.NewProc("mpv_error_string")
+	pClientVersion = dll.NewProc("mpv_client_api_version")
+)
+
+// Available reports whether libmpv-2.dll could be loaded.
+func Available() error {
+	if err := dll.Load(); err != nil {
+		return provider.Errorf(provider.KindNativeMissing, err, "libmpv-2.dll not found next to the executable")
+	}
+	return pClientVersion.Find()
+}
+
+// HWDec selects the decoder policy. "auto-safe" lets mpv pick d3d11va/dxva2
+// and fall back to software; the actual one is reported via Stats().Hwdec.
+var HWDec = "auto-safe"
+
+type mpv struct {
+	h       uintptr
+	mu      sync.Mutex
+	events  chan Event
+	done    chan struct{}
+	closing atomic.Bool
+}
+
+func NewMPV(window uintptr) (Player, error) {
+	if err := Available(); err != nil {
+		return nil, err
+	}
+	h, _, _ := pCreate.Call()
+	if h == 0 {
+		return nil, errors.New("mpv_create failed")
+	}
+	m := &mpv{h: h, events: make(chan Event, 8), done: make(chan struct{})}
+	opts := [][2]string{
+		{"wid", strconv.FormatUint(uint64(window), 10)},
+		{"vo", "gpu"},
+		{"hwdec", HWDec},
+		{"idle", "yes"},
+		{"keep-open", "no"},
+		{"osc", "no"},
+		{"input-default-bindings", "no"},
+		{"input-vo-keyboard", "no"},
+		{"terminal", "no"},
+		{"aid", "no"}, // monitoring wall: no audio
+		{"cache-on-disk", "no"},
+		{"network-timeout", "10"},
+		{"keepaspect", "yes"},
+	}
+	for _, o := range opts {
+		if err := m.setOpt(o[0], o[1]); err != nil {
+			m.destroy()
+			return nil, err
+		}
+	}
+	if r, _, _ := pInitialize.Call(h); int32(r) < 0 {
+		m.destroy()
+		return nil, fmt.Errorf("mpv_initialize: %s", errStr(int32(r)))
+	}
+	go m.loop()
+	return m, nil
+}
+
+func cstr(s string) *byte { b, _ := syscall.BytePtrFromString(s); return b }
+
+func errStr(code int32) string {
+	p, _, _ := pErrorString.Call(uintptr(code))
+	return goStr(p)
+}
+
+func goStr(p uintptr) string {
+	if p == 0 {
+		return ""
+	}
+	var b []byte
+	for i := uintptr(0); ; i++ {
+		c := *(*byte)(cptr(p + i)) // C string owned by mpv
+		if c == 0 {
+			break
+		}
+		b = append(b, c)
+	}
+	return string(b)
+}
+
+func (m *mpv) setOpt(k, v string) error {
+	r, _, _ := pSetOptStr.Call(m.h, uintptr(unsafe.Pointer(cstr(k))), uintptr(unsafe.Pointer(cstr(v))))
+	if int32(r) < 0 {
+		return fmt.Errorf("mpv option %s: %s", k, errStr(int32(r)))
+	}
+	return nil
+}
+
+func (m *mpv) setProp(k, v string) error {
+	r, _, _ := pSetPropStr.Call(m.h, uintptr(unsafe.Pointer(cstr(k))), uintptr(unsafe.Pointer(cstr(v))))
+	if int32(r) < 0 {
+		return fmt.Errorf("mpv property %s: %s", k, errStr(int32(r)))
+	}
+	return nil
+}
+
+func (m *mpv) prop(k string) string {
+	p, _, _ := pGetPropStr.Call(m.h, uintptr(unsafe.Pointer(cstr(k))))
+	if p == 0 {
+		return ""
+	}
+	s := goStr(p)
+	pFree.Call(p)
+	return s
+}
+
+func (m *mpv) command(args ...string) error {
+	ptrs := make([]*byte, len(args)+1)
+	for i, a := range args {
+		ptrs[i] = cstr(a)
+	}
+	r, _, _ := pCommand.Call(m.h, uintptr(unsafe.Pointer(&ptrs[0])))
+	if int32(r) < 0 {
+		return fmt.Errorf("mpv %s: %s", args[0], errStr(int32(r)))
+	}
+	return nil
+}
+
+func (m *mpv) Load(s provider.Stream, mode Mode) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.h == 0 {
+		return errors.New("player closed")
+	}
+	if mode == ModeLive {
+		_ = m.setProp("profile", "low-latency")
+		_ = m.setProp("cache", "no")
+	} else {
+		_ = m.setProp("cache", "yes")
+		_ = m.setProp("demuxer-max-bytes", "32MiB") // RAM only (cache-on-disk=no)
+		_ = m.setProp("demuxer-max-back-bytes", "8MiB")
+	}
+	_ = m.setProp("pause", "no")
+	lav := "rtsp_transport=tcp"
+	if t := s.Options["rtsp-transport"]; t != "" {
+		lav = "rtsp_transport=" + t
+	}
+	_ = m.setProp("demuxer-lavf-o", lav)
+	// URL carries credentials: never logged here.
+	return m.command("loadfile", s.URL, "replace")
+}
+
+func (m *mpv) SetPause(p bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.h == 0 {
+		return nil
+	}
+	v := "no"
+	if p {
+		v = "yes"
+	}
+	return m.setProp("pause", v)
+}
+
+func (m *mpv) Stop() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.h == 0 {
+		return nil
+	}
+	return m.command("stop")
+}
+
+func (m *mpv) Stats() Stats {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.h == 0 {
+		return Stats{}
+	}
+	var st Stats
+	if v := m.prop("playback-time"); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			st.Position, st.PositionOK = time.Duration(f*float64(time.Second)), true
+		}
+	}
+	st.Hwdec = m.prop("hwdec-current")
+	st.Codec = m.prop("video-codec")
+	st.Width, _ = strconv.Atoi(m.prop("width"))
+	st.Height, _ = strconv.Atoi(m.prop("height"))
+	st.FPS, _ = strconv.ParseFloat(m.prop("estimated-vf-fps"), 64)
+	st.Paused = m.prop("pause") == "yes"
+	return st
+}
+
+func (m *mpv) Events() <-chan Event { return m.events }
+
+// mpv_event / mpv_event_end_file layouts from client.h.
+type mpvEvent struct {
+	ID            int32
+	Error         int32
+	ReplyUserdata uint64
+	Data          uintptr
+}
+type mpvEndFile struct {
+	Reason int32
+	Error  int32
+}
+
+const (
+	evShutdown        = 1
+	evEndFile         = 7
+	evPlaybackRestart = 21
+	endReasonError    = 4
+)
+
+func (m *mpv) loop() {
+	h := m.h
+	defer close(m.done)
+	// The event loop owns mpv_terminate_destroy so it never races mpv_wait_event.
+	defer pTermDestroy.Call(h) // releases decoder, GPU context and sockets
+	timeout := 1.0
+	for !m.closing.Load() {
+		p, _, _ := pWaitEvent.Call(h, uintptr(*(*uint64)(unsafe.Pointer(&timeout))))
+		if p == 0 {
+			continue
+		}
+		ev := (*mpvEvent)(cptr(p))
+		switch ev.ID {
+		case evShutdown:
+			return
+		case evPlaybackRestart:
+			m.emit(Event{Kind: EventPlaying})
+		case evEndFile:
+			if ev.Data != 0 {
+				ef := (*mpvEndFile)(cptr(ev.Data))
+				if ef.Reason == endReasonError {
+					m.emit(Event{Kind: EventEnded, Err: errStr(ef.Error)})
+				} else if ef.Reason == 0 { // EOF
+					m.emit(Event{Kind: EventEnded})
+				}
+			}
+		}
+	}
+}
+
+func (m *mpv) emit(e Event) {
+	select {
+	case m.events <- e:
+	default:
+	}
+}
+
+func (m *mpv) destroy() {
+	if m.h != 0 {
+		pTermDestroy.Call(m.h)
+		m.h = 0
+	}
+}
+
+func (m *mpv) Close() error {
+	m.mu.Lock()
+	h := m.h
+	m.h = 0
+	m.mu.Unlock()
+	if h != 0 {
+		m.closing.Store(true)
+		pWakeup.Call(h)
+		<-m.done
+	}
+	return nil
+}
+
+// cptr converts an address of C-owned (non-Go) memory returned by libmpv.
+func cptr(p uintptr) unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&p)) }

@@ -1,0 +1,53 @@
+// Package media abstracts the native video surface. The production engine is
+// libmpv rendering directly into a child HWND (mpv "wid" option): frames are
+// decoded and presented by mpv/GPU and never cross into Go.
+package media
+
+import (
+	"time"
+
+	"github.com/ammarnabileg/nvr/internal/provider"
+)
+
+type Mode int
+
+const (
+	ModeLive     Mode = iota // low latency, no cache
+	ModePlayback             // small RAM-only demuxer cache
+)
+
+type EventKind int
+
+const (
+	EventPlaying EventKind = iota // first frame / playback (re)started
+	EventEnded                    // stream ended or failed
+)
+
+type Event struct {
+	Kind EventKind
+	Err  string // engine error string when Ended abnormally
+}
+
+type Stats struct {
+	Position   time.Duration // since stream start (playback-time property)
+	PositionOK bool
+	Hwdec      string // mpv "hwdec-current": "no" means software decode
+	Codec      string
+	Width      int
+	Height     int
+	FPS        float64
+	Paused     bool
+}
+
+// Player is one video surface bound to one native window.
+type Player interface {
+	Load(s provider.Stream, mode Mode) error
+	SetPause(p bool) error
+	Stop() error
+	Stats() Stats
+	Events() <-chan Event
+	Close() error
+}
+
+// Factory creates a player bound to a native window handle (HWND on Windows).
+type Factory func(window uintptr) (Player, error)

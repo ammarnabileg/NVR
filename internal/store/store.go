@@ -1,0 +1,102 @@
+// Package store opens the SQLite database (pure-Go driver, no cgo, so the
+// Windows build needs no C toolchain) and applies schema migrations.
+package store
+
+import (
+	"database/sql"
+	"fmt"
+
+	_ "modernc.org/sqlite"
+)
+
+var migrations = []string{
+	// v1
+	`CREATE TABLE devices (
+		id TEXT PRIMARY KEY,
+		name TEXT NOT NULL,
+		vendor TEXT NOT NULL,
+		host TEXT NOT NULL,
+		http_port INTEGER NOT NULL DEFAULT 80,
+		rtsp_port INTEGER NOT NULL DEFAULT 554,
+		https INTEGER NOT NULL DEFAULT 0,
+		username TEXT NOT NULL,
+		secret_ref TEXT NOT NULL,
+		clock_auto INTEGER NOT NULL DEFAULT 1,
+		clock_offset_min INTEGER NOT NULL DEFAULT 0,
+		clock_wire_utc INTEGER NOT NULL DEFAULT 0,
+		model TEXT NOT NULL DEFAULT '',
+		serial TEXT NOT NULL DEFAULT '',
+		firmware TEXT NOT NULL DEFAULT '',
+		last_sync TEXT NOT NULL DEFAULT '',
+		last_error TEXT NOT NULL DEFAULT ''
+	);
+	CREATE TABLE cameras (
+		id TEXT PRIMARY KEY,
+		device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+		channel_key TEXT NOT NULL,
+		device_name TEXT NOT NULL DEFAULT '',
+		display_name TEXT NOT NULL DEFAULT '',
+		refs_json TEXT NOT NULL DEFAULT '{}',
+		online INTEGER NOT NULL DEFAULT 1,
+		available INTEGER NOT NULL DEFAULT 1,
+		UNIQUE(device_id, channel_key)
+	);
+	CREATE INDEX cameras_device ON cameras(device_id);
+	CREATE TABLE groups (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+	CREATE TABLE group_members (
+		group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+		camera_id TEXT NOT NULL REFERENCES cameras(id) ON DELETE CASCADE,
+		pos INTEGER NOT NULL,
+		PRIMARY KEY(group_id, camera_id)
+	);
+	CREATE TABLE layouts (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, grid INTEGER NOT NULL);
+	CREATE TABLE layout_cells (
+		layout_id TEXT NOT NULL REFERENCES layouts(id) ON DELETE CASCADE,
+		cell INTEGER NOT NULL,
+		camera_id TEXT NOT NULL REFERENCES cameras(id) ON DELETE CASCADE,
+		PRIMARY KEY(layout_id, cell)
+	);`,
+}
+
+// Open opens (or creates) the database at path; use ":memory:" in tests.
+func Open(path string) (*sql.DB, error) {
+	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1) // SQLite: single writer; also keeps :memory: consistent
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return db, nil
+}
+
+func migrate(db *sql.DB) error {
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS schema_version (v INTEGER NOT NULL)`); err != nil {
+		return err
+	}
+	var v int
+	if err := db.QueryRow(`SELECT COALESCE(MAX(v),0) FROM schema_version`).Scan(&v); err != nil {
+		return err
+	}
+	for i := v; i < len(migrations); i++ {
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(migrations[i]); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("migration %d: %w", i+1, err)
+		}
+		if _, err := tx.Exec(`INSERT INTO schema_version(v) VALUES(?)`, i+1); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
+}

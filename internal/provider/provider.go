@@ -1,0 +1,227 @@
+// Package provider defines the vendor-neutral contracts every NVR connector
+// implements. UI and session managers only depend on this package; protocol
+// details (ISAPI, RTSP paths, SDK handles) stay inside each connector.
+package provider
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sort"
+	"sync"
+	"time"
+)
+
+// Support is a tri-state capability flag.
+type Support int
+
+const (
+	Unknown      Support = iota // not verified yet (needs field test)
+	Supported                   // verified on this device
+	Unsupported                 // device reports it cannot do it
+	NoPermission                // device can, the account may not
+)
+
+func (s Support) String() string {
+	return [...]string{"unknown", "supported", "unsupported", "no-permission"}[s]
+}
+
+// Capabilities as discovered per device (never assumed from the model name).
+type Capabilities struct {
+	LiveView      Support
+	SubStream     Support
+	Playback      Support
+	RecordSearch  Support
+	PlaybackPause Support
+	// FrameTimestamps reports whether the connector can expose the absolute
+	// device time of the frame being rendered. RTSP+mpv cannot: only the
+	// relative position since the session start.
+	FrameTimestamps Support
+}
+
+// DeviceConfig is what the operator enters once. Password is resolved from the
+// credential store just before use and is never persisted in SQLite.
+type DeviceConfig struct {
+	ID       string
+	Vendor   string // "hikvision"
+	Host     string
+	HTTPPort int
+	RTSPPort int
+	HTTPS    bool
+	Username string
+	Password string
+	// DeviceClock describes how timestamps on the wire relate to UTC.
+	Clock ClockConfig
+}
+
+// ClockConfig: Hikvision NVRs commonly put device *local* wall time in
+// timestamps that carry a "Z" suffix. Behaviour varies by firmware, so it is
+// configurable per device and must be verified in the field.
+type ClockConfig struct {
+	// AutoOffset reads the device's UTC offset at connect time.
+	AutoOffset bool
+	// FixedOffset is used when AutoOffset is false or detection fails.
+	FixedOffset time.Duration
+	// WireIsUTC: true means the device really speaks UTC on the wire.
+	WireIsUTC bool
+}
+
+type DeviceInfo struct {
+	Name, Model, Serial, Firmware, DeviceType string
+	UTCOffset                                 time.Duration // detected device offset
+}
+
+// Channel as reported by the device. Key is the connector's stable identifier
+// for the channel; Refs keeps per-interface IDs (e.g. ISAPI input proxy id,
+// streaming id, track id) because vendors number them differently.
+type Channel struct {
+	Key    string
+	Name   string
+	Online bool
+	Refs   map[string]string
+}
+
+type Quality int
+
+const (
+	SubStream Quality = iota
+	MainStream
+)
+
+// Stream is something the media engine can open. URL may contain credentials:
+// never log it, use Redacted.
+type Stream struct {
+	URL      string
+	Redacted string
+	Options  map[string]string
+	// StartUTC for playback streams: the device time the stream starts at.
+	StartUTC time.Time
+}
+
+// Segment is a recorded span in UTC, [Start, End).
+type Segment struct {
+	Start, End time.Time
+	Ref        string // optional connector-specific playback reference
+}
+
+// LiveSession is an open live channel. For RTSP connectors it is a stream
+// descriptor; for SDK connectors it may own an SDK handle.
+type LiveSession interface {
+	Stream() Stream
+	Close() error
+}
+
+// PlaybackSession is a remote recording opened at a point in time.
+type PlaybackSession interface {
+	Stream() Stream
+	// SeekTo moves to t. Connectors that cannot seek in-protocol reopen the
+	// session internally and return the new stream.
+	SeekTo(ctx context.Context, t time.Time) (Stream, error)
+	Close() error
+}
+
+type DeviceProvider interface {
+	TestConnection(ctx context.Context, cfg DeviceConfig) (DeviceInfo, Capabilities, error)
+	// Channels returns the full inventory. complete=false means the device
+	// returned a partial answer; callers must not mark missing channels gone.
+	Channels(ctx context.Context, cfg DeviceConfig) (chs []Channel, complete bool, err error)
+}
+
+type LiveProvider interface {
+	OpenLive(ctx context.Context, cfg DeviceConfig, ch Channel, q Quality) (LiveSession, error)
+}
+
+type PlaybackProvider interface {
+	SearchRecordings(ctx context.Context, cfg DeviceConfig, ch Channel, from, to time.Time) ([]Segment, error)
+	OpenPlayback(ctx context.Context, cfg DeviceConfig, ch Channel, at time.Time) (PlaybackSession, error)
+}
+
+// Provider is the full connector.
+type Provider interface {
+	Vendor() string
+	DeviceProvider
+	LiveProvider
+	PlaybackProvider
+}
+
+// ---- errors ----
+
+type ErrKind int
+
+const (
+	KindUnknown ErrKind = iota
+	KindOffline
+	KindAuth
+	KindPermission
+	KindNotSupported
+	KindSessionLimit
+	KindNoRecording
+	KindNativeMissing // SDK / media DLL not installed
+)
+
+func (k ErrKind) String() string {
+	return [...]string{"unknown", "offline", "auth", "permission", "not-supported",
+		"session-limit", "no-recording", "native-missing"}[k]
+}
+
+// Error is a classified error. Detail must never include secrets.
+type Error struct {
+	Kind   ErrKind
+	Detail string
+	Err    error
+}
+
+func (e *Error) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("%s: %s: %v", e.Kind, e.Detail, e.Err)
+	}
+	return fmt.Sprintf("%s: %s", e.Kind, e.Detail)
+}
+func (e *Error) Unwrap() error { return e.Err }
+
+func Errorf(k ErrKind, err error, format string, a ...any) error {
+	return &Error{Kind: k, Detail: fmt.Sprintf(format, a...), Err: err}
+}
+
+// KindOf extracts the classification, KindUnknown otherwise.
+func KindOf(err error) ErrKind {
+	var e *Error
+	if errors.As(err, &e) {
+		return e.Kind
+	}
+	return KindUnknown
+}
+
+// ---- registry ----
+
+var (
+	regMu sync.RWMutex
+	reg   = map[string]Provider{}
+)
+
+func Register(p Provider) {
+	regMu.Lock()
+	defer regMu.Unlock()
+	reg[p.Vendor()] = p
+}
+
+func Get(vendor string) (Provider, error) {
+	regMu.RLock()
+	defer regMu.RUnlock()
+	p, ok := reg[vendor]
+	if !ok {
+		return nil, Errorf(KindNotSupported, nil, "no connector for vendor %q", vendor)
+	}
+	return p, nil
+}
+
+func Vendors() []string {
+	regMu.RLock()
+	defer regMu.RUnlock()
+	var v []string
+	for k := range reg {
+		v = append(v, k)
+	}
+	sort.Strings(v)
+	return v
+}
