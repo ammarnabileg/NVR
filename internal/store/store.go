@@ -58,6 +58,24 @@ var migrations = []string{
 	);`,
 	// v2: pinned TLS certificate fingerprint per device (trust on first use)
 	`ALTER TABLE devices ADD COLUMN tls_pin TEXT NOT NULL DEFAULT '';`,
+	// v3: operator accounts, audit trail, app settings
+	`CREATE TABLE users (
+		id TEXT PRIMARY KEY,
+		username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+		pass_hash TEXT NOT NULL,
+		role TEXT NOT NULL,
+		disabled INTEGER NOT NULL DEFAULT 0,
+		lang TEXT NOT NULL DEFAULT 'ar',
+		created TEXT NOT NULL
+	);
+	CREATE TABLE audit (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		ts TEXT NOT NULL,
+		username TEXT NOT NULL,
+		action TEXT NOT NULL,
+		detail TEXT NOT NULL DEFAULT ''
+	);
+	CREATE INDEX audit_ts ON audit(ts);`,
 }
 
 // Open opens (or creates) the database at path; use ":memory:" in tests.

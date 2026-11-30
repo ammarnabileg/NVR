@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"unsafe"
 
+	"github.com/ammarnabileg/nvr/internal/auth"
 	"github.com/ammarnabileg/nvr/internal/catalog"
 	"github.com/ammarnabileg/nvr/internal/credentials"
 	"github.com/ammarnabileg/nvr/internal/diag"
@@ -43,9 +44,15 @@ func main() {
 		fatal(dir, "database", err)
 	}
 	defer db.Close()
-	if os.Getenv("NVR_CLASSIC_UI") == "" {
+	authSvc := auth.New(db)
+	hasUsers, _ := authSvc.HasUsers()
+	// The classic UI has no sign-in: once accounts exist it must never be used.
+	if os.Getenv("NVR_CLASSIC_UI") == "" || hasUsers {
+		if err := webui.RuntimeAvailable(); err != nil && hasUsers {
+			fatal(dir, "webview2", fmt.Errorf("Microsoft Edge WebView2 Runtime is required (accounts are enabled): %v", err))
+		}
 		if err := webui.RuntimeAvailable(); err == nil {
-			wa := &webui.App{Cat: catalog.New(db, credentials.NewSystem()), Diag: diag.New(), NewVideo: media.NewMPV, DataDir: dir}
+			wa := &webui.App{Cat: catalog.New(db, credentials.NewSystem()), Diag: diag.New(), NewVideo: media.NewMPV, DataDir: dir, Auth: authSvc}
 			if os.Getenv("NVR_SKIP_MPV") != "" {
 				wa.MediaErr = fmt.Errorf("disabled by NVR_SKIP_MPV")
 			} else {

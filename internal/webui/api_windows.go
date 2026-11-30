@@ -5,6 +5,7 @@ package webui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -22,7 +23,7 @@ type rect struct {
 	X, Y, W, H int
 }
 
-func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
+func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 	var args map[string]json.RawMessage
 	_ = json.Unmarshal(raw, &args)
 	str := func(k string) string { var s string; _ = json.Unmarshal(args[k], &s); return s }
@@ -71,7 +72,7 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 			d = old
 		}
 		if strings.TrimSpace(in.Name) == "" || strings.TrimSpace(in.Host) == "" || in.Username == "" || (in.ID == "" && in.Password == "") {
-			return nil, fmt.Errorf("الاسم والعنوان واسم المستخدم وكلمة المرور مطلوبة")
+			return nil, errors.New(tr("الاسم والعنوان واسم المستخدم وكلمة المرور مطلوبة", "Name, address, username and password are required"))
 		}
 		endpointChanged := d.ID != "" && (d.Host != strings.TrimSpace(in.Host) || d.HTTPPort != in.HTTPPort || d.HTTPS != in.HTTPS)
 		d.Name, d.Host, d.Username = strings.TrimSpace(in.Name), strings.TrimSpace(in.Host), in.Username
@@ -263,7 +264,7 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 		return nil, nil
 
 	case "exportDiag":
-		rep, _ := a.dispatch("diag", nil)
+		rep, _ := a.handle("diag", nil)
 		return a.exportDiagnostics(fmt.Sprint(rep))
 	case "diag":
 		names := map[string]string{}
@@ -280,9 +281,9 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 		})
 		eng := "libmpv (hwdec=" + media.EffectiveHWDec() + ")"
 		if a.MediaErr != nil {
-			eng = "غير متوفر — " + a.MediaErr.Error()
+			eng = tr("غير متوفر — ", "unavailable — ") + a.MediaErr.Error()
 		}
-		return "محرك الفيديو: " + eng + "\n" + strings.ReplaceAll(rep, "\r\n", "\n"), nil
+		return tr("محرك الفيديو: ", "Video engine: ") + eng + "\n" + strings.ReplaceAll(rep, "\r\n", "\n"), nil
 	}
 	_ = num
 	return nil, fmt.Errorf("unknown method %q", method)
@@ -332,9 +333,9 @@ func (ls *liveState) onStatus(s live.TileStatus) {
 	t.Msg = ""
 	switch s.State {
 	case live.Connecting:
-		t.Msg = "جارٍ الاتصال…"
+		t.Msg = tr("جارٍ الاتصال…", "Connecting…")
 	case live.Retrying:
-		t.Msg = fmt.Sprintf("انقطع البث — إعادة المحاولة (%d)", s.Attempt)
+		t.Msg = fmt.Sprintf(tr("انقطع البث — إعادة المحاولة (%d)", "Stream lost — retrying (%d)"), s.Attempt)
 	case live.Failed:
 		t.Msg = describe(s.Err)
 	}
@@ -481,11 +482,11 @@ func (a *App) pbOpen(ids []string, date, clock string) (any, error) {
 		return nil, a.MediaErr
 	}
 	if len(ids) == 0 || len(ids) > playback.MaxLanes {
-		return nil, fmt.Errorf("اختر من 1 إلى 8 كاميرات")
+		return nil, errors.New(tr("اختر من 1 إلى 8 كاميرات", "Choose 1 to 8 cameras"))
 	}
 	day, err := time.ParseInLocation("2006-01-02", date, time.Local)
 	if err != nil {
-		return nil, fmt.Errorf("تاريخ غير صحيح")
+		return nil, errors.New(tr("تاريخ غير صحيح", "Invalid date"))
 	}
 	var off time.Duration
 	for _, f := range []string{"15:04:05", "15:04"} {
@@ -498,7 +499,7 @@ func (a *App) pbOpen(ids []string, date, clock string) (any, error) {
 		}
 	}
 	if err != nil {
-		return nil, fmt.Errorf("صيغة الوقت غير صحيحة")
+		return nil, errors.New(tr("صيغة الوقت غير صحيحة", "Invalid time"))
 	}
 	a.pbClose()
 	var cams []catalog.Camera

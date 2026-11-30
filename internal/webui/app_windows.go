@@ -21,6 +21,7 @@ import (
 	"github.com/jchv/go-webview2/webviewloader"
 	"github.com/lxn/win"
 
+	"github.com/ammarnabileg/nvr/internal/auth"
 	"github.com/ammarnabileg/nvr/internal/catalog"
 	"github.com/ammarnabileg/nvr/internal/diag"
 	"github.com/ammarnabileg/nvr/internal/live"
@@ -38,6 +39,7 @@ type App struct {
 	NewVideo media.Factory
 	MediaErr error
 	DataDir  string
+	Auth     *auth.Service
 
 	w      webview2.WebView
 	video  *videoLayer
@@ -45,6 +47,9 @@ type App struct {
 	live   *liveState
 	pb     *playback.Coordinator
 	pbCams []catalog.Camera
+	user   *auth.User // nil = logged out
+
+	lastLiveAudit string
 }
 
 // RuntimeAvailable reports whether the Edge WebView2 runtime is installed.
@@ -153,22 +158,38 @@ func (a *App) shutdown() {
 
 var _ = unsafe.Pointer(nil)
 
-// describe turns a classified error into operator-facing Arabic text.
+// describe turns a classified error into operator-facing text in the
+// current UI language.
 func describe(err error) string {
-	msg := map[provider.ErrKind]string{
-		provider.KindOffline:       "الجهاز غير متصل أو لا يمكن الوصول إليه",
-		provider.KindAuth:          "اسم المستخدم أو كلمة المرور غير صحيحة",
-		provider.KindPermission:    "صلاحية الحساب غير كافية",
-		provider.KindNotSupported:  "الوظيفة غير مدعومة على هذا الجهاز",
-		provider.KindSessionLimit:  "تم بلوغ حد الجلسات على الجهاز",
-		provider.KindNoRecording:   "لا يوجد تسجيل",
-		provider.KindNativeMissing: "مكتبة الفيديو غير مثبتة",
-		provider.KindSecurity:      "تحذير أمني: شهادة الجهاز تغيّرت منذ إضافته. قد يكون الجهاز استُبدل أو هناك اعتراض للاتصال. لا تُعِد الوثوق إلا بعد التأكد",
-	}[provider.KindOf(err)]
-	if msg == "" {
+	if err == nil {
+		return ""
+	}
+	en := uiLang() == "en"
+	if m, ok := authMessages[err]; ok {
+		if en {
+			return m[1]
+		}
+		return m[0]
+	}
+	msgs := map[provider.ErrKind][2]string{
+		provider.KindOffline:       {"الجهاز غير متصل أو لا يمكن الوصول إليه", "Device offline or unreachable"},
+		provider.KindAuth:          {"اسم المستخدم أو كلمة المرور غير صحيحة", "Wrong device username or password"},
+		provider.KindPermission:    {"صلاحية الحساب غير كافية", "The device account lacks permission"},
+		provider.KindNotSupported:  {"الوظيفة غير مدعومة على هذا الجهاز", "Not supported by this device"},
+		provider.KindSessionLimit:  {"تم بلوغ حد الجلسات على الجهاز", "Device session limit reached"},
+		provider.KindNoRecording:   {"لا يوجد تسجيل", "No recording"},
+		provider.KindNativeMissing: {"مكتبة الفيديو غير مثبتة", "Video engine not installed"},
+		provider.KindSecurity: {"تحذير أمني: شهادة الجهاز تغيّرت منذ إضافته. قد يكون الجهاز استُبدل أو هناك اعتراض للاتصال. لا تُعِد الوثوق إلا بعد التأكد",
+			"Security warning: the device certificate changed since it was added (replaced device or interception). Re-trust only after verifying"},
+	}
+	m, ok := msgs[provider.KindOf(err)]
+	if !ok {
 		return err.Error()
 	}
-	return msg + " (" + err.Error() + ")"
+	if en {
+		return m[1] + " (" + err.Error() + ")"
+	}
+	return m[0] + " (" + err.Error() + ")"
 }
 
 // watchdog detects a stalled UI thread and writes every goroutine's stack to

@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>عارض أجهزة NVR</title>
+<title>NVR</title>
 <style>
 :root{
   --bg:#0e1014;--panel:#13161b;--bar:#15181e;--line:#242832;--line2:#2c313c;
@@ -80,43 +80,70 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1f242d;border:1px solid var(--line2);padding:10px 16px;border-radius:8px;z-index:20;max-width:80vw}
 .toast.bad{border-color:var(--bad)}
 .banner{background:#3a2a12;border:1px solid #6b4c1a;color:#ffd99a;padding:8px 12px;border-radius:7px;font-size:13px}
+.authbg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#18202c,#0b0d11)}
+.authbox{width:380px;max-width:92vw;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:26px;display:flex;flex-direction:column;gap:14px}
+.langBtn{border:none;background:transparent;color:var(--accent);height:30px;padding:0 8px}
+#meBtn{height:32px}
 </style>
+
 </head>
 <body>
-<div class="app">
+<!-- SIGN-IN / FIRST-RUN -->
+<div id="auth" class="authbg hide">
+  <form class="authbox" id="authForm" autocomplete="off">
+    <div class="brand" style="justify-content:center;font-size:20px">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#7cc4ff" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg>
+      <span data-i="app"></span>
+    </div>
+    <div class="sec" id="authHint" style="text-align:center"></div>
+    <label class="f"><span data-i="username"></span><input type="text" id="aUser" autocomplete="username"></label>
+    <label class="f"><span data-i="password"></span><input type="password" id="aPass" autocomplete="current-password"></label>
+    <label class="f hide" id="aPass2Wrap"><span data-i="password2"></span><input type="password" id="aPass2"></label>
+    <div class="err" id="authErr"></div>
+    <button class="primary" type="submit" id="authBtn" style="height:42px"></button>
+    <div class="row" style="justify-content:center"><button type="button" class="langBtn" id="authLang"></button></div>
+  </form>
+</div>
+
+<div class="app hide" id="app">
 <header>
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7cc4ff" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg>
-    غرفة المراقبة
+    <span data-i="app"></span>
   </div>
   <nav>
-    <button data-v="live" class="on">اللايف</button>
-    <button data-v="pb">المراجعة</button>
-    <button data-v="dev">الأجهزة</button>
-    <button data-v="diag">التشخيص</button>
+    <button data-v="live" data-perm="live" data-i="nav.live"></button>
+    <button data-v="pb" data-perm="playback" data-i="nav.pb"></button>
+    <button data-v="dev" data-perm="devices" data-i="nav.dev"></button>
+    <button data-v="users" data-perm="users" data-i="nav.users"></button>
+    <button data-v="diag" data-perm="diag" data-i="nav.diag"></button>
   </nav>
-  <div class="hstat"><span id="hdev"></span><span class="clock" id="hclock"></span></div>
+  <div class="hstat">
+    <span id="hdev"></span><span class="clock" id="hclock"></span>
+    <button class="langBtn" id="langBtn"></button>
+    <button id="meBtn" title=""></button>
+  </div>
 </header>
 
 <!-- LIVE -->
-<section class="view on" id="v-live">
+<section class="view" id="v-live">
   <aside>
     <div id="mediaBanner" class="banner hide"></div>
-    <label class="f">بحث<input type="search" id="lq" placeholder="كاميرا، جهاز أو مجموعة"></label>
-    <div class="sec">المجموعات والتوزيعات المحفوظة</div>
+    <label class="f"><span data-i="search"></span><input type="search" id="lq" data-ph="search.ph"></label>
+    <div class="sec" data-i="live.groups"></div>
     <div class="list" id="lgroups" style="max-height:170px"></div>
-    <div class="sec">الأجهزة — اسحب كاميرا إلى مربع، أو نقر مزدوج لوضعها في المربع المحدد</div>
+    <div class="sec" data-i="live.treeHint"></div>
     <div class="tree" id="ltree"></div>
   </aside>
   <main>
     <div class="row">
-      <span class="sec">التوزيع</span>
+      <span class="sec" data-i="live.layout"></span>
       <span id="gridBtns" class="row"></span>
       <span class="grow"></span>
-      <button id="bClear">تفريغ المربع</button>
-      <button id="bZoom">تكبير المربع</button>
-      <button id="bSaveLayout">حفظ التوزيع</button>
-      <button id="bSaveGroup">حفظ كمجموعة</button>
+      <button id="bClear" data-i="live.clear"></button>
+      <button id="bZoom" data-i="live.zoom"></button>
+      <button id="bSaveLayout" data-perm="layouts" data-i="live.saveLayout"></button>
+      <button id="bSaveGroup" data-perm="layouts" data-i="live.saveGroup"></button>
     </div>
     <div class="grid" id="lgrid"></div>
   </main>
@@ -126,29 +153,29 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
 <section class="view" id="v-pb">
   <aside>
     <div class="two">
-      <label class="f">التاريخ<input type="date" id="pdate"></label>
-      <label class="f">الوقت<input type="time" id="ptime" step="1" value="10:15:00"></label>
+      <label class="f"><span data-i="pb.date"></span><input type="date" id="pdate"></label>
+      <label class="f"><span data-i="pb.time"></span><input type="time" id="ptime" step="1" value="10:15:00"></label>
     </div>
-    <div class="sec" id="pcount">الكاميرات المختارة (0 من 8)</div>
+    <div class="sec" id="pcount"></div>
     <div class="list" id="pchosen" style="max-height:220px"></div>
-    <label class="f">إضافة كاميرا — نقر مزدوج<input type="search" id="pq" placeholder="بحث"></label>
+    <label class="f"><span data-i="pb.add"></span><input type="search" id="pq" data-ph="search.ph"></label>
     <div class="tree" id="ptree"></div>
-    <button class="primary" id="bOpen" style="height:44px">فتح المراجعة</button>
+    <button class="primary" id="bOpen" style="height:44px" data-i="pb.open"></button>
   </aside>
   <main>
     <div class="grid" id="pgrid"></div>
     <div class="transport">
       <div class="row">
-        <button class="icon" id="bBack" aria-label="رجوع 30 ثانية" title="−30 ثانية"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 6l6 6-6 6"/><path d="M5 6l6 6-6 6"/></svg></button>
-        <button class="icon primary" id="bPlay" aria-label="تشغيل/إيقاف" style="width:52px"></button>
-        <button class="icon" id="bFwd" aria-label="تقديم 30 ثانية" title="+30 ثانية"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 6l-6 6 6 6"/><path d="M19 6l-6 6 6 6"/></svg></button>
+        <button class="icon" id="bBack" data-aria="pb.back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 6l6 6-6 6"/><path d="M5 6l6 6-6 6"/></svg></button>
+        <button class="icon primary" id="bPlay" data-aria="pb.play" style="width:52px"></button>
+        <button class="icon" id="bFwd" data-aria="pb.fwd"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 6l-6 6 6 6"/><path d="M19 6l-6 6 6 6"/></svg></button>
         <span class="bigtime" id="ptimeBig">--:--:--</span>
         <span class="sec" id="pdateBig"></span>
         <span class="grow"></span>
         <span id="spanBtns" class="row"></span>
       </div>
       <canvas id="tl" height="10"></canvas>
-      <div class="legend"><span><i style="background:var(--rec)"></i>تسجيل متاح</span><span><i style="background:var(--gap)"></i>لا يوجد تسجيل</span><span><i style="background:#ff5c5c"></i>المؤشر المشترك — اسحب للانتقال</span></div>
+      <div class="legend"><span><i style="background:var(--rec)"></i><span data-i="pb.lgRec"></span></span><span><i style="background:var(--gap)"></i><span data-i="pb.lgGap"></span></span><span><i style="background:#ff5c5c"></i><span data-i="pb.lgCur"></span></span></div>
     </div>
   </main>
 </section>
@@ -156,26 +183,40 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
 <!-- DEVICES -->
 <section class="view" id="v-dev">
   <aside>
-    <div class="row"><button class="primary grow" id="bAddDev">+ إضافة جهاز</button></div>
-    <div class="sec">الأجهزة</div>
+    <div class="row"><button class="primary grow" id="bAddDev" data-i="dev.add"></button></div>
+    <div class="sec" data-i="dev.list"></div>
     <div class="list grow" id="dlist"></div>
   </aside>
   <main>
     <div class="row" id="dhead"></div>
     <div class="row">
-      <input type="search" id="dq" placeholder="بحث في كاميرات الجهاز" style="width:280px">
+      <input type="search" id="dq" data-ph="dev.searchPh" style="width:280px">
       <span class="grow"></span>
-      <button id="bRename">اسم عرض…</button>
-      <button id="bGroupSel">مجموعة من المحدد…</button>
+      <button id="bRename" data-i="dev.rename"></button>
+      <button id="bGroupSel" data-i="dev.group"></button>
     </div>
-    <div class="scroll grow"><table><thead><tr><th style="width:30px"></th><th>الكاميرا</th><th>القناة</th><th>الحالة</th></tr></thead><tbody id="dcams"></tbody></table></div>
+    <div class="scroll grow"><table><thead><tr><th style="width:30px"></th><th data-i="col.camera"></th><th data-i="col.channel"></th><th data-i="col.status"></th></tr></thead><tbody id="dcams"></tbody></table></div>
+  </main>
+</section>
+
+<!-- USERS & AUDIT -->
+<section class="view" id="v-users">
+  <aside>
+    <div class="row"><button class="primary grow" id="bAddUser" data-i="users.add"></button></div>
+    <div class="sec" data-i="users.list"></div>
+    <div class="list grow" id="ulist"></div>
+    <div class="sec" data-i="users.roles"></div>
+  </aside>
+  <main>
+    <div class="row"><span style="font-size:17px;font-weight:700" data-i="audit.title"></span><span class="grow"></span><input type="search" id="auq" data-ph="audit.ph" style="width:300px"></div>
+    <div class="scroll grow"><table><thead><tr><th data-i="col.time"></th><th data-i="col.user"></th><th data-i="col.action"></th><th data-i="col.detail"></th></tr></thead><tbody id="aulist"></tbody></table></div>
   </main>
 </section>
 
 <!-- DIAG -->
 <section class="view" id="v-diag">
   <main>
-    <div class="row"><span class="sec grow">حالة الأجهزة والجلسات — تتحدث كل ثانيتين</span><button class="primary" id="bExport">تصدير حزمة تشخيص للدعم الفني</button></div>
+    <div class="row"><span class="sec grow" data-i="diag.hint"></span><button class="primary" id="bExport" data-i="diag.export"></button></div>
     <div class="scroll grow" style="background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px"><pre id="diagText"></pre></div>
   </main>
 </section>
@@ -183,14 +224,108 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
 
 <script>
 "use strict";
+// ---------- i18n ----------
+const I18N = {
+  ar: {
+    app: 'غرفة المراقبة', username: 'اسم المستخدم', password: 'كلمة المرور', password2: 'تأكيد كلمة المرور',
+    'auth.login': 'تسجيل الدخول', 'auth.setup': 'إنشاء حساب المسؤول', 'auth.setupHint': 'أول تشغيل: أنشئ حساب المسؤول الذي سيدير الأجهزة والمستخدمين',
+    'auth.loginHint': 'سجّل الدخول للمتابعة', 'auth.mismatch': 'كلمتا المرور غير متطابقتين', 'auth.short': 'كلمة المرور يجب ألا تقل عن 8 أحرف',
+    'nav.live': 'اللايف', 'nav.pb': 'المراجعة', 'nav.dev': 'الأجهزة', 'nav.users': 'المستخدمون', 'nav.diag': 'التشخيص',
+    search: 'بحث', 'search.ph': 'كاميرا، جهاز أو مجموعة', 'live.groups': 'المجموعات والتوزيعات المحفوظة',
+    'live.treeHint': 'الأجهزة — اسحب كاميرا إلى مربع، أو نقر مزدوج لوضعها في المربع المحدد', 'live.layout': 'التوزيع',
+    'live.clear': 'تفريغ المربع', 'live.zoom': 'تكبير المربع', 'live.saveLayout': 'حفظ التوزيع', 'live.saveGroup': 'حفظ كمجموعة',
+    'live.drop': 'اسحب كاميرا هنا', 'live.connecting': 'جارٍ الاتصال…', 'live.retry': 'انقطع البث — إعادة المحاولة', 'live.noGroups': 'لا توجد مجموعات بعد',
+    'live.group': 'مجموعة', 'live.layoutTag': 'توزيع', 'live.empty': 'لا توجد كاميرات في الشبكة', 'live.layoutName': 'اسم التوزيع', 'live.groupName': 'اسم المجموعة',
+    'live.layoutSaved': 'تم حفظ التوزيع', 'live.groupSaved': 'تم حفظ المجموعة', devices: 'جهاز', offline: 'غير متصل',
+    'pb.date': 'التاريخ', 'pb.time': 'الوقت', 'pb.add': 'إضافة كاميرا — نقر مزدوج', 'pb.open': 'فتح المراجعة',
+    'pb.count': 'الكاميرات المختارة ({0} من 8)', 'pb.remove': '✕ إزالة', 'pb.needCam': 'اختر كاميرا واحدة على الأقل', 'pb.loading': 'جارٍ التحميل…',
+    'pb.back': 'رجوع 30 ثانية', 'pb.fwd': 'تقديم 30 ثانية', 'pb.play': 'تشغيل/إيقاف', 'pb.lgRec': 'تسجيل متاح', 'pb.lgGap': 'لا يوجد تسجيل',
+    'pb.lgCur': 'المؤشر المشترك — اسحب للانتقال', 'pb.pick': 'اختر الكاميرات والوقت ثم «فتح المراجعة»', 'pb.gapUntil': 'لا يوجد تسجيل الآن — يبدأ {0}', 'pb.drift': 'انحراف {0}ث',
+    'pb.spans': ['24س', '6س', 'ساعة', '15د'],
+    'lane': ['جارٍ التحميل', 'تشغيل', 'فجوة', 'لا يوجد تسجيل', 'الجهاز غير متصل', 'صلاحية غير كافية', 'تم بلوغ حد الجلسات', 'خطأ'],
+    'dev.add': '+ إضافة جهاز', 'dev.list': 'الأجهزة', 'dev.searchPh': 'بحث في كاميرات الجهاز', 'dev.rename': 'اسم عرض…', 'dev.group': 'مجموعة من المحدد…',
+    'dev.none': 'لا توجد أجهزة. ابدأ بـ «إضافة جهاز».', 'dev.pick': 'اختر جهازًا من القائمة', 'dev.lastSync': 'آخر مزامنة', 'dev.never': 'لم تتم المزامنة',
+    'dev.pinned': 'شهادة HTTPS مثبّتة', 'dev.pinLater': 'شهادة HTTPS: ستُثبَّت عند أول اختبار اتصال',
+    'dev.test': 'اختبار الاتصال', 'dev.sync': 'جلب / مزامنة القنوات', 'dev.edit': 'تعديل', 'dev.delete': 'حذف', 'dev.retrust': 'إعادة الوثوق بالشهادة',
+    'dev.testOk': 'متصل · {0} · {1} · فرق التوقيت {2}', 'dev.pinDone': ' · ثُبّتت شهادة الجهاز', 'dev.syncOk': 'جديدة {0} · محدّثة {1} · غير متاحة {2}',
+    'dev.delQ': 'حذف {0}؟', 'dev.delText': 'سيُحذف الجهاز وكل قنواته من الدليل. التسجيلات على الجهاز لا تتأثر.',
+    'dev.retrustQ': 'إعادة الوثوق بشهادة الجهاز؟', 'dev.retrustText': 'افعل ذلك فقط إذا كنت متأكدًا أن شهادة الجهاز تغيّرت لسبب معروف (تحديث Firmware، استبدال الجهاز).',
+    'dev.pickCam': 'اختر كاميرا', 'dev.renameQ': 'اسم العرض (فارغ = اسم الجهاز)', 'dev.checkCams': 'حدّد كاميرات بعلامة الاختيار', 'dev.groupOk': 'تم حفظ المجموعة ({0})',
+    'dev.formAdd': 'إضافة جهاز NVR', 'dev.formEdit': 'تعديل جهاز', 'dev.fName': 'اسم وصفي (مثال: الشهداء — NVR1)', 'dev.fHost': 'IP / Hostname',
+    'dev.fPassNew': 'كلمة المرور', 'dev.fPassKeep': 'كلمة المرور (فارغة = بدون تغيير)', 'dev.fHttp': 'منفذ HTTP (ISAPI)', 'dev.fRtsp': 'منفذ RTSP',
+    'dev.fOffset': 'فرق التوقيت اليدوي (دقائق، 180 = الكويت)', 'dev.fAuto': 'اكتشاف فرق التوقيت من الجهاز', 'dev.fUtc': 'الجهاز يرسل UTC فعليًا',
+    'dev.saved': 'تم الحفظ. الخطوة التالية: اختبار الاتصال ثم جلب القنوات',
+    'cam.ok': 'متاحة', 'cam.off': 'غير متصلة', 'cam.gone': 'غير متاحة (اختفت من الجهاز)', 'tree.empty': 'لا توجد كاميرات. أضف جهازًا من شاشة الأجهزة.',
+    'col.camera': 'الكاميرا', 'col.channel': 'القناة', 'col.status': 'الحالة', 'col.time': 'الوقت', 'col.user': 'المستخدم', 'col.action': 'الإجراء', 'col.detail': 'التفاصيل',
+    'users.add': '+ مستخدم جديد', 'users.list': 'المستخدمون', 'users.roles': 'مسؤول: كل شيء · مشغّل: لايف ومراجعة وتوزيعات · مشاهد: لايف فقط',
+    'users.new': 'مستخدم جديد', 'users.edit': 'تعديل {0}', 'users.role': 'الدور', 'users.disabled': 'الحساب معطّل', 'users.resetPass': 'كلمة مرور جديدة (فارغة = بدون تغيير)',
+    'users.del': 'حذف المستخدم', 'users.delQ': 'حذف {0}؟', 'users.you': '(أنت)', 'users.saved': 'تم الحفظ',
+    role: {admin: 'مسؤول', operator: 'مشغّل', viewer: 'مشاهد'},
+    'audit.title': 'سجل التدقيق', 'audit.ph': 'بحث بالمستخدم أو الإجراء أو الكاميرا',
+    'diag.hint': 'حالة الأجهزة والجلسات — تتحدث كل ثانيتين', 'diag.export': 'تصدير حزمة تشخيص للدعم الفني', 'diag.saved': 'حُفظت على سطح المكتب: {0} — لا تحتوي كلمات مرور',
+    'me.password': 'تغيير كلمة المرور', 'me.logout': 'تسجيل الخروج', 'me.old': 'كلمة المرور الحالية', 'me.new': 'كلمة المرور الجديدة', 'me.done': 'تم تغيير كلمة المرور',
+    ok: 'موافق', cancel: 'إلغاء', save: 'حفظ', delete: 'حذف', 'media.missing': 'محرك الفيديو غير متوفر: ',
+  },
+  en: {
+    app: 'Control Room', username: 'Username', password: 'Password', password2: 'Confirm password',
+    'auth.login': 'Sign in', 'auth.setup': 'Create admin account', 'auth.setupHint': 'First run: create the admin account that manages devices and users',
+    'auth.loginHint': 'Sign in to continue', 'auth.mismatch': 'Passwords do not match', 'auth.short': 'Password must be at least 8 characters',
+    'nav.live': 'Live', 'nav.pb': 'Playback', 'nav.dev': 'Devices', 'nav.users': 'Users', 'nav.diag': 'Diagnostics',
+    search: 'Search', 'search.ph': 'Camera, device or group', 'live.groups': 'Groups and saved layouts',
+    'live.treeHint': 'Devices — drag a camera onto a tile, or double-click to place it in the selected tile', 'live.layout': 'Layout',
+    'live.clear': 'Clear tile', 'live.zoom': 'Zoom tile', 'live.saveLayout': 'Save layout', 'live.saveGroup': 'Save as group',
+    'live.drop': 'Drop a camera here', 'live.connecting': 'Connecting…', 'live.retry': 'Stream lost — retrying', 'live.noGroups': 'No groups yet',
+    'live.group': 'group', 'live.layoutTag': 'layout', 'live.empty': 'No cameras in the grid', 'live.layoutName': 'Layout name', 'live.groupName': 'Group name',
+    'live.layoutSaved': 'Layout saved', 'live.groupSaved': 'Group saved', devices: 'devices', offline: 'offline',
+    'pb.date': 'Date', 'pb.time': 'Time', 'pb.add': 'Add camera — double-click', 'pb.open': 'Open playback',
+    'pb.count': 'Selected cameras ({0} of 8)', 'pb.remove': '✕ remove', 'pb.needCam': 'Choose at least one camera', 'pb.loading': 'Loading…',
+    'pb.back': 'Back 30 seconds', 'pb.fwd': 'Forward 30 seconds', 'pb.play': 'Play/Pause', 'pb.lgRec': 'Recording available', 'pb.lgGap': 'No recording',
+    'pb.lgCur': 'Shared cursor — drag to seek', 'pb.pick': 'Choose cameras and time, then “Open playback”', 'pb.gapUntil': 'No recording now — starts {0}', 'pb.drift': 'drift {0}s',
+    'pb.spans': ['24h', '6h', '1h', '15m'],
+    'lane': ['Loading', 'Playing', 'Gap', 'No recording', 'Device offline', 'Insufficient permission', 'Session limit reached', 'Error'],
+    'dev.add': '+ Add device', 'dev.list': 'Devices', 'dev.searchPh': 'Search this device’s cameras', 'dev.rename': 'Display name…', 'dev.group': 'Group from selection…',
+    'dev.none': 'No devices yet. Start with “Add device”.', 'dev.pick': 'Choose a device from the list', 'dev.lastSync': 'last sync', 'dev.never': 'never synced',
+    'dev.pinned': 'HTTPS certificate pinned', 'dev.pinLater': 'HTTPS certificate: pinned on first connection test',
+    'dev.test': 'Test connection', 'dev.sync': 'Fetch / sync channels', 'dev.edit': 'Edit', 'dev.delete': 'Delete', 'dev.retrust': 'Re-trust certificate',
+    'dev.testOk': 'Connected · {0} · {1} · clock offset {2}', 'dev.pinDone': ' · certificate pinned', 'dev.syncOk': 'new {0} · updated {1} · unavailable {2}',
+    'dev.delQ': 'Delete {0}?', 'dev.delText': 'The device and all its channels are removed from the catalog. Recordings on the device are not affected.',
+    'dev.retrustQ': 'Re-trust the device certificate?', 'dev.retrustText': 'Only do this if you know why the certificate changed (firmware update, replaced device).',
+    'dev.pickCam': 'Choose a camera', 'dev.renameQ': 'Display name (empty = name from device)', 'dev.checkCams': 'Tick the cameras first', 'dev.groupOk': 'Group saved ({0})',
+    'dev.formAdd': 'Add NVR', 'dev.formEdit': 'Edit device', 'dev.fName': 'Descriptive name (e.g. Shuhada — NVR1)', 'dev.fHost': 'IP / Hostname',
+    'dev.fPassNew': 'Password', 'dev.fPassKeep': 'Password (empty = unchanged)', 'dev.fHttp': 'HTTP port (ISAPI)', 'dev.fRtsp': 'RTSP port',
+    'dev.fOffset': 'Manual clock offset (minutes, 180 = Kuwait)', 'dev.fAuto': 'Detect clock offset from device', 'dev.fUtc': 'Device sends real UTC',
+    'dev.saved': 'Saved. Next: test connection, then fetch channels',
+    'cam.ok': 'available', 'cam.off': 'offline', 'cam.gone': 'unavailable (gone from device)', 'tree.empty': 'No cameras. Add a device in Devices.',
+    'col.camera': 'Camera', 'col.channel': 'Channel', 'col.status': 'Status', 'col.time': 'Time', 'col.user': 'User', 'col.action': 'Action', 'col.detail': 'Detail',
+    'users.add': '+ New user', 'users.list': 'Users', 'users.roles': 'Admin: everything · Operator: live, playback, layouts · Viewer: live only',
+    'users.new': 'New user', 'users.edit': 'Edit {0}', 'users.role': 'Role', 'users.disabled': 'Account disabled', 'users.resetPass': 'New password (empty = unchanged)',
+    'users.del': 'Delete user', 'users.delQ': 'Delete {0}?', 'users.you': '(you)', 'users.saved': 'Saved',
+    role: {admin: 'Admin', operator: 'Operator', viewer: 'Viewer'},
+    'audit.title': 'Audit log', 'audit.ph': 'Search by user, action or camera',
+    'diag.hint': 'Device and session status — refreshes every 2 seconds', 'diag.export': 'Export support bundle', 'diag.saved': 'Saved to Desktop: {0} — contains no passwords',
+    'me.password': 'Change password', 'me.logout': 'Sign out', 'me.old': 'Current password', 'me.new': 'New password', 'me.done': 'Password changed',
+    ok: 'OK', cancel: 'Cancel', save: 'Save', delete: 'Delete', 'media.missing': 'Video engine unavailable: ',
+  },
+};
+let LANG = 'ar';
+function t(k, ...a) { let s = I18N[LANG][k]; if (s === undefined) s = I18N.ar[k] ?? k; if (typeof s === 'string') a.forEach((v, i) => s = s.replace('{' + i + '}', v)); return s; }
+function applyLang() {
+  document.documentElement.lang = LANG; document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-i]').forEach(e => e.textContent = t(e.dataset.i));
+  document.querySelectorAll('[data-ph]').forEach(e => e.placeholder = t(e.dataset.ph));
+  document.querySelectorAll('[data-aria]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.aria)); e.title = t(e.dataset.aria); });
+  document.querySelectorAll('.langBtn').forEach(b => b.textContent = LANG === 'ar' ? 'English' : 'العربية');
+  document.title = t('app');
+}
+
 // ---------- bridge ----------
 const pend = {}; let seq = 1;
 window.__reply = (id, r) => { const p = pend[id]; if (!p) return; delete pend[id]; r.ok ? p.res(r.data) : p.rej(r); };
 function api(m, a) { return new Promise((res, rej) => { const id = seq++; pend[id] = {res, rej}; window.__api(m, a || {}, id); }); }
 const $ = s => document.querySelector(s);
-const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-function toast(msg, bad) { const t = el('div', 'toast' + (bad ? ' bad' : ''), msg); document.body.appendChild(t); setTimeout(() => t.remove(), bad ? 6000 : 3000); }
-const fail = e => toast(e && e.error ? e.error : String(e), true);
+const el = (tg, cls, txt) => { const e = document.createElement(tg); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+function toast(msg, bad) { const x = el('div', 'toast' + (bad ? ' bad' : ''), msg); document.body.appendChild(x); setTimeout(() => x.remove(), bad ? 6000 : 3000); }
+const fail = e => { if (e && e.error && /not logged in|انتهت الجلسة|Session ended/.test(e.error)) return showAuth(false); toast(e && e.error ? e.error : String(e), true); };
 const pad = n => String(n).padStart(2, '0');
 const hms = d => pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -198,23 +333,80 @@ const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.get
 // ---------- modal (videos are native windows: hide them while open) ----------
 function modal(title, body, buttons) {
   return new Promise(resolve => {
-    api('video.hidden', {Hidden: true});
+    if (session.user) api('video.hidden', {Hidden: true}).catch(() => {});
     const bg = el('div', 'modalbg'), m = el('div', 'modal');
     m.appendChild(el('h3', null, title)); m.appendChild(body);
-    const row = el('div', 'row'); row.style.justifyContent = 'flex-start';
-    const close = v => { bg.remove(); api('video.hidden', {Hidden: false}); resolve(v); };
+    const row = el('div', 'row');
+    const close = v => { bg.remove(); if (session.user) api('video.hidden', {Hidden: false}).catch(() => {}); resolve(v); };
     for (const [label, val, primary] of buttons) { const b = el('button', primary ? 'primary' : '', label); b.onclick = () => close(typeof val === 'function' ? val() : val); row.appendChild(b); }
     m.appendChild(row); bg.appendChild(m); document.body.appendChild(bg);
     const f = m.querySelector('input'); if (f) f.focus();
   });
 }
-async function promptText(title, value) {
-  const i = el('input'); i.type = 'text'; i.value = value || '';
-  return modal(title, i, [['موافق', () => i.value, true], ['إلغاء', null]]);
+async function promptText(title, value, type) {
+  const i = el('input'); i.type = type || 'text'; i.value = value || '';
+  return modal(title, i, [[t('ok'), () => i.value, true], [t('cancel'), null]]);
 }
+function field(label, key, type, val, opts) {
+  const l = el('label', 'f'); l.appendChild(el('span', null, label));
+  let i;
+  if (type === 'select') { i = el('select'); for (const [v, txt] of opts) { const o = el('option', null, txt); o.value = v; if (v === val) o.selected = true; i.appendChild(o); } }
+  else { i = el('input'); i.type = type || 'text'; if (type === 'checkbox') { i.checked = !!val; l.style.flexDirection = 'row'; l.style.alignItems = 'center'; i.style.width = 'auto'; } else i.value = val ?? ''; }
+  i.dataset.k = key; l.appendChild(i); return l;
+}
+const collect = (box, base) => { const o = Object.assign({}, base); box.querySelectorAll('[data-k]').forEach(i => o[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? +i.value : i.value); return o; };
+const col = () => { const f = el('div'); f.style.display = 'flex'; f.style.flexDirection = 'column'; f.style.gap = '10px'; return f; };
+const two = (a, b) => { const g = el('div', 'two'); g.append(a, b); return g; };
 
-// ---------- header / nav ----------
-let view = 'live';
+// ---------- session ----------
+const session = {user: null, perms: []};
+const can = p => session.perms.includes(p);
+let setupMode = false;
+function showAuth(setup) {
+  setupMode = setup; session.user = null; session.perms = [];
+  stopAll();
+  $('#app').classList.add('hide'); $('#auth').classList.remove('hide');
+  $('#authHint').textContent = t(setup ? 'auth.setupHint' : 'auth.loginHint');
+  $('#authBtn').textContent = t(setup ? 'auth.setup' : 'auth.login');
+  $('#aPass2Wrap').classList.toggle('hide', !setup);
+  $('#aPass').autocomplete = setup ? 'new-password' : 'current-password';
+  $('#authErr').textContent = ''; $('#aPass').value = ''; $('#aPass2').value = '';
+  $('#aUser').focus();
+}
+$('#authForm').onsubmit = async e => {
+  e.preventDefault(); $('#authErr').textContent = '';
+  const u = $('#aUser').value.trim(), p = $('#aPass').value;
+  if (setupMode) { if (p.length < 8) return $('#authErr').textContent = t('auth.short'); if (p !== $('#aPass2').value) return $('#authErr').textContent = t('auth.mismatch'); }
+  $('#authBtn').disabled = true;
+  try { const s = await api(setupMode ? 'setup' : 'login', {username: u, password: p, lang: LANG}); enter(s); }
+  catch (er) { $('#authErr').textContent = er.error || String(er); }
+  $('#authBtn').disabled = false;
+};
+$('#authLang').onclick = () => { LANG = LANG === 'ar' ? 'en' : 'ar'; applyLang(); showAuth(setupMode); };
+function enter(s) {
+  session.user = s.user; session.perms = s.perms || [];
+  LANG = s.lang || s.user.lang || LANG; applyLang();
+  $('#auth').classList.add('hide'); $('#app').classList.remove('hide');
+  document.querySelectorAll('[data-perm]').forEach(x => x.classList.toggle('hide', !can(x.dataset.perm)));
+  $('#meBtn').textContent = s.user.username + ' · ' + t('role')[s.user.role];
+  view = null;
+  api('init').then(i => { const b = $('#mediaBanner'); b.classList.toggle('hide', !i.mediaErr); b.textContent = t('media.missing') + (i.mediaErr || ''); }).catch(() => {});
+  show('live');
+}
+$('#langBtn').onclick = async () => { LANG = LANG === 'ar' ? 'en' : 'ar'; try { await api('setLang', {lang: LANG}); } catch (e) {} applyLang(); $('#meBtn').textContent = session.user.username + ' · ' + t('role')[session.user.role]; const v = view; view = null; show(v); };
+$('#meBtn').onclick = async () => {
+  const f = col(); const v = await modal(session.user.username, f, [[t('me.password'), 'pw'], [t('me.logout'), 'out', true], [t('cancel'), null]]);
+  if (v === 'out') { try { await api('logout'); } catch (e) {} showAuth(false); }
+  if (v === 'pw') {
+    const g = col(); g.append(field(t('me.old'), 'old', 'password'), field(t('me.new'), 'new', 'password'));
+    const r = await modal(t('me.password'), g, [[t('save'), () => collect(g), true], [t('cancel'), null]]);
+    if (r) try { await api('me.password', r); toast(t('me.done')); } catch (e) { fail(e); }
+  }
+};
+function stopAll() { if (live.active) { live.active = false; clearInterval(live.timer); } if (pb.open) { pb.open = false; clearInterval(pb.timer); pb.state = null; $('#pgrid').textContent = ''; } clearInterval(diagT); }
+
+// ---------- nav ----------
+let view = null;
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
 function show(v) {
   if (v === view) return;
@@ -226,23 +418,23 @@ function show(v) {
   if (v === 'live') liveEnter();
   if (v === 'dev') devLoad();
   if (v === 'diag') diagLoad();
-  if (v === 'pb') loadTree('ptree', $('#pq').value, pbTreeCam);
+  if (v === 'users') usersLoad();
+  if (v === 'pb') { pbChosen(); spanBtns(); loadTree('ptree', $('#pq').value, pbTreeCam); drawTL(); }
 }
 setInterval(() => { const d = new Date(); $('#hclock').textContent = ymd(d) + '  ' + hms(d); }, 1000);
 
-// ---------- camera tree (shared) ----------
+// ---------- camera tree ----------
 async function loadTree(id, q, onCam) {
   let devs; try { devs = await api('tree', {q}); } catch (e) { return fail(e); }
   const box = $('#' + id); box.textContent = '';
-  if (!devs || !devs.length) { box.appendChild(el('div', 'sec', 'لا توجد كاميرات. أضف جهازًا من شاشة الأجهزة.')); return; }
+  if (!devs || !devs.length) { box.appendChild(el('div', 'sec', t('tree.empty'))); return; }
   for (const d of devs) {
     const h = el('div', 'dev'); h.appendChild(el('span', null, '▾ ' + d.Name)); h.appendChild(el('small', null, String(d.Cams.length)));
     const wrap = el('div'); h.onclick = () => { wrap.classList.toggle('hide'); h.firstChild.textContent = (wrap.classList.contains('hide') ? '▸ ' : '▾ ') + d.Name; };
     if (!q && devs.length > 1) { wrap.classList.add('hide'); h.firstChild.textContent = '▸ ' + d.Name; }
     for (const c of d.Cams) {
       const r = el('div', 'cam'); r.draggable = true;
-      const dot = el('span', 'dot ' + (!c.Available ? 'bad' : c.Online ? 'ok' : 'warn'));
-      r.appendChild(dot); r.appendChild(el('span', null, c.Label));
+      r.appendChild(el('span', 'dot ' + (!c.Available ? 'bad' : c.Online ? 'ok' : 'warn'))); r.appendChild(el('span', null, c.Label));
       r.ondragstart = ev => ev.dataTransfer.setData('text/cam', c.ID);
       r.onclick = () => { box.querySelectorAll('.cam.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel'); };
       r.ondblclick = () => onCam(c);
@@ -251,99 +443,89 @@ async function loadTree(id, q, onCam) {
     box.appendChild(h); box.appendChild(wrap);
   }
 }
-let tq; const debounce = (f) => { clearTimeout(tq); tq = setTimeout(f, 250); };
+let tq; const debounce = f => { clearTimeout(tq); tq = setTimeout(f, 250); };
 
 // ---------- LIVE ----------
 const live = {grid: 16, cells: {}, sel: 0, zoom: -1, active: false, timer: null, tiles: {}};
 const GRIDS = [1, 4, 9, 16, 25, 36, 64];
-function liveGridBtns() {
-  const b = $('#gridBtns'); b.textContent = '';
-  for (const g of GRIDS) { const x = el('button', g === live.grid ? 'on' : '', String(g)); x.style.width = '42px'; x.style.padding = 0; x.onclick = () => setGrid(g); b.appendChild(x); }
-}
+function liveGridBtns() { const b = $('#gridBtns'); b.textContent = ''; for (const g of GRIDS) { const x = el('button', g === live.grid ? 'on' : '', String(g)); x.style.width = '42px'; x.style.padding = 0; x.onclick = () => setGrid(g); b.appendChild(x); } }
 function setGrid(g) { live.grid = g; live.zoom = -1; liveGridBtns(); renderGrid(); liveApply(); }
 function renderGrid() {
   const g = $('#lgrid'), n = live.grid, c = Math.sqrt(n);
   g.style.gridTemplateColumns = `repeat(${c},minmax(0,1fr))`; g.style.gridTemplateRows = `repeat(${c},minmax(0,1fr))`;
   g.textContent = '';
   for (let i = 0; i < n; i++) {
-    const t = el('div', 'tile'); t.dataset.i = i;
-    if (i === live.sel) t.classList.add('sel');
-    if (live.zoom >= 0) { if (i === live.zoom) t.classList.add('zoom'); else t.classList.add('hide'); }
+    const x = el('div', 'tile'); x.dataset.i = i;
+    if (i === live.sel) x.classList.add('sel');
+    if (live.zoom >= 0) { if (i === live.zoom) x.classList.add('zoom'); else x.classList.add('hide'); }
     const th = el('div', 'th'); th.innerHTML = '<span class="dot"></span><b></b><span class="r"></span>';
-    const v = el('div', 'vid');
-    t.append(th, v);
-    t.onclick = () => { live.sel = i; g.querySelectorAll('.tile.sel').forEach(x => x.classList.remove('sel')); t.classList.add('sel'); };
+    x.append(th, el('div', 'vid'));
+    x.onclick = () => { live.sel = i; g.querySelectorAll('.tile.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); };
     th.ondblclick = () => toggleZoom(i);
-    t.ondragover = e => { e.preventDefault(); t.classList.add('drop'); };
-    t.ondragleave = () => t.classList.remove('drop');
-    t.ondrop = e => { e.preventDefault(); t.classList.remove('drop'); const id = e.dataTransfer.getData('text/cam'); if (id) { live.cells[i] = id; liveApply(); } };
-    g.appendChild(t);
+    x.ondragover = e => { e.preventDefault(); x.classList.add('drop'); };
+    x.ondragleave = () => x.classList.remove('drop');
+    x.ondrop = e => { e.preventDefault(); x.classList.remove('drop'); const id = e.dataTransfer.getData('text/cam'); if (id) { live.cells[i] = id; liveApply(); } };
+    g.appendChild(x);
   }
   paintTiles(); setTimeout(liveRects, 30);
 }
 function paintTiles() {
-  document.querySelectorAll('#lgrid .tile').forEach(t => {
-    const i = +t.dataset.i, s = live.tiles[i] || {}, cam = live.cells[i];
-    const dot = t.querySelector('.dot'), b = t.querySelector('b'), r = t.querySelector('.r'), v = t.querySelector('.vid');
+  document.querySelectorAll('#lgrid .tile').forEach(x => {
+    const i = +x.dataset.i, s = live.tiles[i] || {}, cam = live.cells[i];
+    const dot = x.querySelector('.dot'), b = x.querySelector('b'), r = x.querySelector('.r'), v = x.querySelector('.vid');
     b.textContent = (i + 1) + '  ' + (cam ? (s.label || '…') : '');
     r.textContent = cam ? (s.dev || '') : '';
     dot.className = 'dot ' + ({playing: 'ok', connecting: 'warn', retrying: 'warn', failed: 'bad'}[s.state] || '');
-    v.textContent = !cam ? 'اسحب كاميرا هنا' : (s.msg || (s.state === 'playing' ? '' : 'جارٍ الاتصال…'));
+    v.textContent = !cam ? t('live.drop') : s.state === 'playing' ? '' : s.state === 'failed' ? (s.msg || '') : s.state === 'retrying' ? (s.msg || t('live.retry')) : t('live.connecting');
     v.style.color = s.state === 'failed' ? 'var(--bad)' : s.state === 'retrying' ? 'var(--warn)' : '';
   });
 }
 function rectsOf(sel) {
   const k = window.devicePixelRatio || 1, out = [];
-  document.querySelectorAll(sel).forEach(t => {
-    const v = t.querySelector('.vid'), r = v.getBoundingClientRect(), hidden = t.classList.contains('hide') || r.width < 2;
-    out.push({I: +t.dataset.i, X: Math.round(r.left * k), Y: Math.round(r.top * k), W: hidden ? 0 : Math.round(r.width * k), H: hidden ? 0 : Math.round(r.height * k)});
+  document.querySelectorAll(sel).forEach(x => {
+    const r = x.querySelector('.vid').getBoundingClientRect(), hidden = x.classList.contains('hide') || r.width < 2;
+    out.push({I: +x.dataset.i, X: Math.round(r.left * k), Y: Math.round(r.top * k), W: hidden ? 0 : Math.round(r.width * k), H: hidden ? 0 : Math.round(r.height * k)});
   });
   return out;
 }
 let lastLR = '';
 function liveRects(force) { if (!live.active) return; const r = rectsOf('#lgrid .tile'), s = JSON.stringify(r); if (s !== lastLR || force) { lastLR = s; api('live.rects', {Rects: r}).catch(() => {}); } }
-async function liveApply() {
-  paintTiles();
-  if (!live.active) return;
-  try { await api('live.apply', {Grid: live.grid, Cells: live.cells, Zoom: live.zoom}); } catch (e) { fail(e); }
-  liveRects(true);
-}
+async function liveApply() { paintTiles(); if (!live.active) return; try { await api('live.apply', {Grid: live.grid, Cells: live.cells, Zoom: live.zoom}); } catch (e) { fail(e); } liveRects(true); }
 function toggleZoom(i) { live.zoom = live.zoom === i ? -1 : i; renderGrid(); liveApply(); }
 async function livePoll() {
   if (!live.active) return;
   try {
-    const s = await api('live.state');
-    live.tiles = s.tiles || {}; paintTiles();
-    $('#hdev').innerHTML = ''; const h = $('#hdev');
-    h.append(el('span', null, s.devices + ' جهاز'));
-    if (s.offline) { h.append(' · '); const x = el('span', null, s.offline + ' غير متصل'); x.style.color = 'var(--bad)'; h.append(x); }
+    const s = await api('live.state'); live.tiles = s.tiles || {}; paintTiles();
+    const h = $('#hdev'); h.textContent = ''; h.append(el('span', null, s.devices + ' ' + t('devices')));
+    if (s.offline) { h.append(' · '); const x = el('span', null, s.offline + ' ' + t('offline')); x.style.color = 'var(--bad)'; h.append(x); }
   } catch (e) {}
   liveRects();
 }
-function liveEnter() { live.active = true; liveGridBtns(); renderGrid(); liveApply(); loadGroups(); loadTree('ltree', $('#lq').value, c => { live.cells[live.sel] = c.ID; liveApply(); }); clearInterval(live.timer); live.timer = setInterval(livePoll, 700); }
-function liveLeave() { live.active = false; clearInterval(live.timer); api('live.leave').catch(() => {}); live.tiles = {}; }
+const liveTreeCam = c => { live.cells[live.sel] = c.ID; liveApply(); };
+function liveEnter() { live.active = true; lastLR = ''; liveGridBtns(); renderGrid(); liveApply(); loadGroups(); loadTree('ltree', $('#lq').value, liveTreeCam); clearInterval(live.timer); live.timer = setInterval(livePoll, 700); }
+function liveLeave() { if (!live.active) return; live.active = false; clearInterval(live.timer); api('live.leave').catch(() => {}); live.tiles = {}; }
 async function loadGroups() {
   let r; try { r = await api('groups'); } catch (e) { return; }
   const box = $('#lgroups'); box.textContent = '';
-  for (const g of r.groups) { const it = el('div', 'it'); it.append(el('span', null, g.name), el('small', null, 'مجموعة · ' + g.cams.length)); it.onclick = () => { const n = GRIDS.find(x => x >= g.cams.length) || 64; live.cells = {}; g.cams.slice(0, n).forEach((id, i) => live.cells[i] = id); setGrid(n); }; box.appendChild(it); }
-  for (const l of r.layouts) { const it = el('div', 'it'); it.append(el('span', null, l.name), el('small', null, 'توزيع · ' + l.grid)); it.onclick = () => { live.cells = {}; for (const k in l.cells) live.cells[k] = l.cells[k]; setGrid(l.grid); }; box.appendChild(it); }
-  if (!box.children.length) box.appendChild(el('div', 'sec', 'لا توجد مجموعات بعد'));
+  for (const g of r.groups) { const it = el('div', 'it'); it.append(el('span', null, g.name), el('small', null, t('live.group') + ' · ' + g.cams.length)); it.onclick = () => { const n = GRIDS.find(x => x >= g.cams.length) || 64; live.cells = {}; g.cams.slice(0, n).forEach((id, i) => live.cells[i] = id); setGrid(n); }; box.appendChild(it); }
+  for (const l of r.layouts) { const it = el('div', 'it'); it.append(el('span', null, l.name), el('small', null, t('live.layoutTag') + ' · ' + l.grid)); it.onclick = () => { live.cells = {}; for (const k in l.cells) live.cells[k] = l.cells[k]; setGrid(l.grid); }; box.appendChild(it); }
+  if (!box.children.length) box.appendChild(el('div', 'sec', t('live.noGroups')));
 }
-$('#lq').oninput = () => debounce(() => loadTree('ltree', $('#lq').value, c => { live.cells[live.sel] = c.ID; liveApply(); }));
+$('#lq').oninput = () => debounce(() => loadTree('ltree', $('#lq').value, liveTreeCam));
 $('#bClear').onclick = () => { delete live.cells[live.sel]; liveApply(); };
 $('#bZoom').onclick = () => toggleZoom(live.sel);
-$('#bSaveLayout').onclick = async () => { const n = await promptText('اسم التوزيع'); if (!n) return; try { await api('saveLayout', {Name: n, Grid: live.grid, Cells: live.cells}); toast('تم حفظ التوزيع'); loadGroups(); } catch (e) { fail(e); } };
-$('#bSaveGroup').onclick = async () => { const ids = Object.keys(live.cells).sort((a, b) => a - b).map(k => live.cells[k]); if (!ids.length) return toast('لا توجد كاميرات في الشبكة', true); const n = await promptText('اسم المجموعة'); if (!n) return; try { await api('saveGroup', {Name: n, Ids: ids}); toast('تم حفظ المجموعة'); loadGroups(); } catch (e) { fail(e); } };
+$('#bSaveLayout').onclick = async () => { const n = await promptText(t('live.layoutName')); if (!n) return; try { await api('saveLayout', {Name: n, Grid: live.grid, Cells: live.cells}); toast(t('live.layoutSaved')); loadGroups(); } catch (e) { fail(e); } };
+$('#bSaveGroup').onclick = async () => { const ids = Object.keys(live.cells).sort((a, b) => a - b).map(k => live.cells[k]); if (!ids.length) return toast(t('live.empty'), true); const n = await promptText(t('live.groupName')); if (!n) return; try { await api('saveGroup', {Name: n, Ids: ids}); toast(t('live.groupSaved')); loadGroups(); } catch (e) { fail(e); } };
 new ResizeObserver(() => { liveRects(); pbRects(); drawTL(); }).observe(document.body);
 
 // ---------- PLAYBACK ----------
-const pb = {chosen: [], open: false, timer: null, state: null, span: 3600e3, drag: false, playing: false};
+const pb = {chosen: [], open: false, timer: null, state: null, span: 36e5, drag: false, playing: false};
 $('#pdate').value = ymd(new Date());
 function pbTreeCam(c) { if (pb.chosen.length >= 8 || pb.chosen.find(x => x.ID === c.ID)) return; pb.chosen.push(c); pbChosen(); }
 function pbChosen() {
   const box = $('#pchosen'); box.textContent = '';
-  pb.chosen.forEach((c, i) => { const it = el('div', 'it'); it.append(el('span', null, c.Label), el('small', null, '✕ إزالة')); it.onclick = () => { pb.chosen.splice(i, 1); pbChosen(); }; box.appendChild(it); });
-  $('#pcount').textContent = `الكاميرات المختارة (${pb.chosen.length} من 8)`;
+  pb.chosen.forEach((c, i) => { const it = el('div', 'it'); it.append(el('span', null, c.Label), el('small', null, t('pb.remove'))); it.onclick = () => { pb.chosen.splice(i, 1); pbChosen(); }; box.appendChild(it); });
+  $('#pcount').textContent = t('pb.count', pb.chosen.length);
 }
 $('#pq').oninput = () => debounce(() => loadTree('ptree', $('#pq').value, pbTreeCam));
 function pbLayout() {
@@ -351,12 +533,12 @@ function pbLayout() {
   const [c, r] = n <= 1 ? [1, 1] : n === 2 ? [2, 1] : n <= 4 ? [2, 2] : [4, 2];
   g.style.gridTemplateColumns = `repeat(${c},minmax(0,1fr))`; g.style.gridTemplateRows = `repeat(${r},minmax(0,1fr))`;
   g.textContent = '';
-  pb.chosen.forEach((cam, i) => { const t = el('div', 'tile'); t.dataset.i = i; const th = el('div', 'th'); th.innerHTML = '<span class="dot"></span><b></b><span class="r"></span>'; th.querySelector('b').textContent = cam.Label; t.append(th, el('div', 'vid', 'جارٍ التحميل…')); g.appendChild(t); });
+  pb.chosen.forEach((cam, i) => { const x = el('div', 'tile'); x.dataset.i = i; const th = el('div', 'th'); th.innerHTML = '<span class="dot"></span><b></b><span class="r"></span>'; th.querySelector('b').textContent = cam.Label; x.append(th, el('div', 'vid', t('pb.loading'))); g.appendChild(x); });
 }
 $('#bOpen').onclick = async () => {
-  if (!pb.chosen.length) return toast('اختر كاميرا واحدة على الأقل', true);
+  if (!pb.chosen.length) return toast(t('pb.needCam'), true);
   pbLayout(); $('#bOpen').disabled = true;
-  try { await api('pb.open', {Cams: pb.chosen.map(c => c.ID), Date: $('#pdate').value, Time: $('#ptime').value}); pb.open = true; setTimeout(() => pbRects(true), 50); clearInterval(pb.timer); pb.timer = setInterval(pbPoll, 500); }
+  try { await api('pb.open', {Cams: pb.chosen.map(c => c.ID), Date: $('#pdate').value, Time: $('#ptime').value}); pb.open = true; lastPR = ''; setTimeout(() => pbRects(true), 50); clearInterval(pb.timer); pb.timer = setInterval(pbPoll, 500); }
   catch (e) { fail(e); }
   $('#bOpen').disabled = false;
 };
@@ -368,22 +550,22 @@ async function pbPoll() {
   const s = pb.state; if (!s.open) return;
   pb.playing = s.playing; playIcon();
   const now = new Date(s.now); $('#ptimeBig').textContent = hms(now); $('#pdateBig').textContent = ymd(now);
-  document.querySelectorAll('#pgrid .tile').forEach(t => {
-    const l = s.lanes[+t.dataset.i]; if (!l) return;
-    const dot = t.querySelector('.dot'), r = t.querySelector('.r'), v = t.querySelector('.vid');
-    const cls = {1: 'ok', 0: 'warn', 2: 'warn', 3: ''}[l.code]; dot.className = 'dot ' + (cls === undefined ? 'bad' : cls);
-    let st = l.state; if (l.code === 1 && l.driftOK) st += ' · انحراف ' + l.drift.toFixed(1) + 'ث';
-    r.textContent = st; r.style.color = cls === undefined ? 'var(--bad)' : '';
-    v.textContent = l.code === 1 ? '' : l.code === 2 && l.next ? 'لا يوجد تسجيل الآن — يبدأ ' + hms(new Date(l.next)) : (l.err || l.state);
+  document.querySelectorAll('#pgrid .tile').forEach(x => {
+    const l = s.lanes[+x.dataset.i]; if (!l) return;
+    const dot = x.querySelector('.dot'), r = x.querySelector('.r'), v = x.querySelector('.vid');
+    const bad = l.code >= 4, cls = {1: 'ok', 0: 'warn', 2: 'warn', 3: ''}[l.code]; dot.className = 'dot ' + (bad ? 'bad' : cls);
+    let st = t('lane')[l.code] || ''; if (l.code === 1 && l.driftOK) st += ' · ' + t('pb.drift', l.drift.toFixed(1));
+    r.textContent = st; r.style.color = bad ? 'var(--bad)' : '';
+    v.textContent = l.code === 1 ? '' : l.code === 2 && l.next ? t('pb.gapUntil', hms(new Date(l.next))) : (l.err || t('lane')[l.code]);
   });
   drawTL(); pbRects();
 }
 function playIcon() { $('#bPlay').innerHTML = pb.playing ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>'; }
 playIcon();
-$('#bPlay').onclick = () => api(pb.playing ? 'pb.pause' : 'pb.play');
+$('#bPlay').onclick = () => api(pb.playing ? 'pb.pause' : 'pb.play').catch(fail);
 $('#bBack').onclick = () => pb.state && api('pb.seek', {t: pb.state.now - 30e3});
 $('#bFwd').onclick = () => pb.state && api('pb.seek', {t: pb.state.now + 30e3});
-(() => { const b = $('#spanBtns'); for (const [l, v] of [['24س', 864e5], ['6س', 216e5], ['ساعة', 36e5], ['15د', 9e5]]) { const x = el('button', v === pb.span ? 'on' : '', l); x.onclick = () => { pb.span = v; b.querySelectorAll('button').forEach(y => y.classList.toggle('on', y === x)); drawTL(); }; b.appendChild(x); } })();
+function spanBtns() { const b = $('#spanBtns'); b.textContent = ''; [864e5, 216e5, 36e5, 9e5].forEach((v, i) => { const x = el('button', v === pb.span ? 'on' : '', t('pb.spans')[i]); x.onclick = () => { pb.span = v; spanBtns(); drawTL(); }; b.appendChild(x); }); }
 const LBL = 180;
 function tlWindow() { const s = pb.state; const c = s ? s.now : Date.now(); return [c - pb.span / 2, c + pb.span / 2]; }
 function drawTL() {
@@ -391,11 +573,11 @@ function drawTL() {
   const W = cv.clientWidth, H = 24 + Math.max(n, 1) * 24;
   cv.style.height = H + 'px'; cv.width = W * k; cv.height = H * k;
   const g = cv.getContext('2d'); g.scale(k, k); g.clearRect(0, 0, W, H);
-  if (!s || !s.open) { g.fillStyle = '#7f8695'; g.font = '13px Segoe UI'; g.fillText('اختر الكاميرات والوقت ثم «فتح المراجعة»', 10, 30); return; }
-  const [a, b] = tlWindow(), x = t => LBL + (W - LBL - 8) * (t - a) / (b - a);
+  if (!s || !s.open) { g.fillStyle = '#7f8695'; g.font = '13px Segoe UI'; g.textAlign = LANG === 'ar' ? 'right' : 'left'; g.fillText(t('pb.pick'), LANG === 'ar' ? W - 10 : 10, 30); return; }
+  const [a, b] = tlWindow(), x = tm => LBL + (W - LBL - 8) * (tm - a) / (b - a);
   g.font = '11px Segoe UI'; g.fillStyle = '#7f8695';
-  const step = pb.span > 36e6 ? 36e5 * 2 : pb.span > 36e5 ? 36e5 : 9e5;
-  for (let t = Math.ceil(a / step) * step; t < b; t += step) { const d = new Date(t); g.fillText(pad(d.getHours()) + ':' + pad(d.getMinutes()), x(t) - 14, 12); g.fillStyle = '#20242c'; g.fillRect(x(t), 16, 1, H); g.fillStyle = '#7f8695'; }
+  const step = pb.span > 36e6 ? 72e5 : pb.span > 36e5 ? 36e5 : 9e5;
+  for (let tm = Math.ceil(a / step) * step; tm < b; tm += step) { const d = new Date(tm); g.fillText(pad(d.getHours()) + ':' + pad(d.getMinutes()), x(tm) - 14, 12); g.fillStyle = '#20242c'; g.fillRect(x(tm), 16, 1, H); g.fillStyle = '#7f8695'; }
   s.lanes.forEach((l, i) => {
     const y = 22 + i * 24;
     g.fillStyle = '#c9ced8'; g.font = '12px Segoe UI'; g.textAlign = 'right'; g.fillText((l.label || '').slice(0, 24), LBL - 10, y + 13); g.textAlign = 'left';
@@ -403,21 +585,22 @@ function drawTL() {
     g.fillStyle = '#3fa45b';
     for (const [s0, e0] of l.segs) { if (e0 < a || s0 > b) continue; const x0 = x(Math.max(s0, a)), x1 = x(Math.min(e0, b)); g.fillRect(x0, y, Math.max(1, x1 - x0), 18); }
   });
-  const cx = x(s.now); g.fillStyle = '#ff5c5c'; g.fillRect(cx - 1, 14, 2, H);
+  g.fillStyle = '#ff5c5c'; g.fillRect(x(s.now) - 1, 14, 2, H);
 }
 const cvs = $('#tl');
-function seekAt(e) { if (!pb.state) return; const r = cvs.getBoundingClientRect(), [a, b] = tlWindow(); const f = Math.min(1, Math.max(0, (e.clientX - r.left - LBL) / (r.width - LBL - 8))); const t = a + f * (b - a); pb.state.now = t; drawTL(); api('pb.seek', {t: Math.round(t)}); }
+function seekAt(e) { if (!pb.state || !pb.state.open) return; const r = cvs.getBoundingClientRect(), [a, b] = tlWindow(); const f = Math.min(1, Math.max(0, (e.clientX - r.left - LBL) / (r.width - LBL - 8))); const tm = a + f * (b - a); pb.state.now = tm; drawTL(); api('pb.seek', {t: Math.round(tm)}).catch(() => {}); }
 cvs.onmousedown = e => { pb.drag = true; seekAt(e); };
 window.addEventListener('mousemove', e => { if (pb.drag) seekAt(e); });
 window.addEventListener('mouseup', () => pb.drag = false);
 function pbLeave() { if (!pb.open) return; pb.open = false; clearInterval(pb.timer); api('pb.leave').catch(() => {}); pb.state = null; $('#pgrid').textContent = ''; drawTL(); }
 
 // ---------- DEVICES ----------
-const dv = {list: [], sel: null, cams: [], q: ''};
+const dv = {list: [], sel: null, cams: [], q: '', cur: null};
 async function devLoad() {
   try { dv.list = await api('devices'); } catch (e) { return fail(e); }
   const box = $('#dlist'); box.textContent = '';
-  if (!dv.list.length) box.appendChild(el('div', 'sec', 'لا توجد أجهزة. ابدأ بـ «إضافة جهاز».'));
+  if (!dv.list.length) box.appendChild(el('div', 'sec', t('dev.none')));
+  if (dv.sel) dv.sel = dv.list.find(d => d.id === dv.sel.id) || null;
   for (const d of dv.list) {
     const it = el('div', 'it'); const l = el('div'); l.append(el('div', null, d.name), el('small', null, d.host + (d.model ? ' · ' + d.model : '')));
     it.append(l, el('span', 'dot ' + (d.lastError ? 'bad' : d.lastSync ? 'ok' : '')));
@@ -425,23 +608,22 @@ async function devLoad() {
     it.onclick = () => { dv.sel = d; devLoad(); };
     box.appendChild(it);
   }
-  if (dv.sel) dv.sel = dv.list.find(d => d.id === dv.sel.id) || null;
   devHead(); devCams();
 }
 function devHead() {
   const h = $('#dhead'); h.textContent = '';
-  const d = dv.sel; if (!d) { h.appendChild(el('div', 'sec', 'اختر جهازًا من القائمة')); return; }
-  const info = el('div', 'grow'); const t = el('div', null, d.name); t.style.fontSize = '18px'; t.style.fontWeight = '700';
-  info.append(t, el('div', 'sec', [d.host, d.model, d.firmware, d.lastSync ? 'آخر مزامنة ' + d.lastSync : 'لم تتم المزامنة'].filter(Boolean).join(' · ')));
-  if (d.https) info.append(el('div', 'sec', d.tlsPin ? 'شهادة HTTPS مثبّتة: ' + d.tlsPin.slice(0, 16) + '…' : 'شهادة HTTPS: ستُثبَّت عند أول اختبار اتصال'));
+  const d = dv.sel; if (!d) { h.appendChild(el('div', 'sec', t('dev.pick'))); return; }
+  const info = el('div', 'grow'); const tt = el('div', null, d.name); tt.style.fontSize = '18px'; tt.style.fontWeight = '700';
+  info.append(tt, el('div', 'sec', [d.host, d.model, d.firmware, d.lastSync ? t('dev.lastSync') + ' ' + d.lastSync : t('dev.never')].filter(Boolean).join(' · ')));
+  if (d.https) info.append(el('div', 'sec', d.tlsPin ? t('dev.pinned') + ': ' + d.tlsPin.slice(0, 16) + '…' : t('dev.pinLater')));
   if (d.lastError) info.append(el('div', 'err', d.lastError));
   const mk = (l, f, p) => { const b = el('button', p ? 'primary' : '', l); b.onclick = async () => { b.disabled = true; try { await f(); } catch (e) { fail(e); } b.disabled = false; }; return b; };
   h.append(info,
-    mk('اختبار الاتصال', async () => { const r = await api('testDevice', {id: d.id}); toast(`متصل · ${r.model} · ${r.firmware} · فرق التوقيت ${r.offset}` + (r.pinned ? ' · ثُبّتت شهادة الجهاز' : '')); devLoad(); }),
-    mk('جلب / مزامنة القنوات', async () => { const r = await api('syncDevice', {id: d.id}); toast(`جديدة ${r.Added} · محدّثة ${r.Updated} · غير متاحة ${r.MarkedUnavailable}`); devLoad(); }, true),
-    mk('تعديل', () => devForm(d)),
-    ...(d.https && d.tlsPin ? [mk('إعادة الوثوق بالشهادة', async () => { const ok = await modal('إعادة الوثوق بشهادة الجهاز؟', el('div', 'sec', 'افعل ذلك فقط إذا كنت متأكدًا أن الجهاز تغيّرت شهادته لسبب معروف (تحديث Firmware، استبدال الجهاز). سيُثبَّت ما يقدّمه الجهاز في الاختبار التالي.'), [['إعادة الوثوق', true, true], ['إلغاء', false]]); if (ok) { await api('resetPin', {id: d.id}); devLoad(); } })] : []),
-    mk('حذف', async () => { const ok = await modal('حذف ' + d.name + '؟', el('div', 'sec', 'سيُحذف الجهاز وكل قنواته من الدليل. التسجيلات على الجهاز لا تتأثر.'), [['حذف', true, true], ['إلغاء', false]]); if (ok) { await api('deleteDevice', {id: d.id}); dv.sel = null; devLoad(); } }));
+    mk(t('dev.test'), async () => { const r = await api('testDevice', {id: d.id}); toast(t('dev.testOk', r.model, r.firmware, r.offset) + (r.pinned ? t('dev.pinDone') : '')); devLoad(); }),
+    mk(t('dev.sync'), async () => { const r = await api('syncDevice', {id: d.id}); toast(t('dev.syncOk', r.Added, r.Updated, r.MarkedUnavailable)); devLoad(); }, true),
+    mk(t('dev.edit'), () => devForm(d)),
+    ...(d.https && d.tlsPin ? [mk(t('dev.retrust'), async () => { const ok = await modal(t('dev.retrustQ'), el('div', 'sec', t('dev.retrustText')), [[t('dev.retrust'), true, true], [t('cancel'), false]]); if (ok) { await api('resetPin', {id: d.id}); devLoad(); } })] : []),
+    mk(t('dev.delete'), async () => { const ok = await modal(t('dev.delQ', d.name), el('div', 'sec', t('dev.delText')), [[t('delete'), true, true], [t('cancel'), false]]); if (ok) { await api('deleteDevice', {id: d.id}); dv.sel = null; devLoad(); } }));
 }
 async function devCams() {
   const tb = $('#dcams'); tb.textContent = ''; if (!dv.sel) return;
@@ -450,44 +632,82 @@ async function devCams() {
   for (const c of dv.cams) {
     const tr = el('tr'); const cb = el('input'); cb.type = 'checkbox'; cb.dataset.id = c.ID; cb.onclick = e => e.stopPropagation();
     const td0 = el('td'); td0.appendChild(cb);
-    tr.append(td0, el('td', null, c.Label), el('td', null, c.Channel), el('td', null, !c.Available ? 'غير متاحة (اختفت من الجهاز)' : c.Online ? 'متاحة' : 'غير متصلة'));
+    tr.append(td0, el('td', null, c.Label), el('td', null, c.Channel), el('td', null, !c.Available ? t('cam.gone') : c.Online ? t('cam.ok') : t('cam.off')));
     tr.onclick = () => { tb.querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); tr.classList.add('sel'); dv.cur = c; };
     tb.appendChild(tr);
   }
 }
 $('#dq').oninput = () => { dv.q = $('#dq').value; debounce(devCams); };
-$('#bRename').onclick = async () => { if (!dv.cur) return toast('اختر كاميرا', true); const n = await promptText('اسم العرض (فارغ = اسم الجهاز)', dv.cur.Label); if (n === null) return; try { await api('renameCamera', {id: dv.cur.ID, name: n}); devCams(); } catch (e) { fail(e); } };
-$('#bGroupSel').onclick = async () => { const ids = [...document.querySelectorAll('#dcams input:checked')].map(x => x.dataset.id); if (!ids.length) return toast('حدّد كاميرات بعلامة الاختيار', true); const n = await promptText('اسم المجموعة'); if (!n) return; try { await api('saveGroup', {Name: n, Ids: ids}); toast('تم حفظ المجموعة (' + ids.length + ')'); } catch (e) { fail(e); } };
+$('#bRename').onclick = async () => { if (!dv.cur) return toast(t('dev.pickCam'), true); const n = await promptText(t('dev.renameQ'), dv.cur.Label); if (n === null) return; try { await api('renameCamera', {id: dv.cur.ID, name: n}); devCams(); } catch (e) { fail(e); } };
+$('#bGroupSel').onclick = async () => { const ids = [...document.querySelectorAll('#dcams input:checked')].map(x => x.dataset.id); if (!ids.length) return toast(t('dev.checkCams'), true); const n = await promptText(t('live.groupName')); if (!n) return; try { await api('saveGroup', {Name: n, Ids: ids}); toast(t('dev.groupOk', ids.length)); } catch (e) { fail(e); } };
 $('#bAddDev').onclick = () => devForm(null);
 async function devForm(d) {
   d = d || {httpPort: 80, rtspPort: 554, clockAuto: true, clockOffsetMin: 180};
-  const f = el('div'); f.style.display = 'flex'; f.style.flexDirection = 'column'; f.style.gap = '10px';
-  const inp = (label, key, type, val) => { const l = el('label', 'f', label); const i = el('input'); i.type = type || 'text'; if (type === 'checkbox') { i.checked = !!val; l.style.flexDirection = 'row'; l.style.alignItems = 'center'; i.style.width = 'auto'; } else i.value = val ?? ''; i.dataset.k = key; l.appendChild(i); return l; };
-  const two = (a, b) => { const g = el('div', 'two'); g.append(a, b); return g; };
-  f.append(inp('اسم وصفي (مثال: الشهداء — NVR1)', 'Name', 'text', d.name),
-    two(inp('IP / Hostname', 'Host', 'text', d.host), inp('اسم المستخدم', 'Username', 'text', d.username)),
-    inp(d.id ? 'كلمة المرور (فارغة = بدون تغيير)' : 'كلمة المرور', 'Password', 'password', ''),
-    two(inp('منفذ HTTP (ISAPI)', 'HTTPPort', 'number', d.httpPort), inp('منفذ RTSP', 'RTSPPort', 'number', d.rtspPort)),
-    two(inp('فرق التوقيت اليدوي (دقائق، 180 = الكويت)', 'ClockOffsetMin', 'number', d.clockOffsetMin), el('div')),
-    inp('اكتشاف فرق التوقيت من الجهاز', 'ClockAuto', 'checkbox', d.clockAuto),
-    inp('الجهاز يرسل UTC فعليًا', 'ClockWireUTC', 'checkbox', d.clockWireUTC),
-    inp('HTTPS', 'HTTPS', 'checkbox', d.https));
-  const collect = () => { const o = {ID: d.id || ''}; f.querySelectorAll('input').forEach(i => o[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? +i.value : i.value); return o; };
-  const v = await modal(d.id ? 'تعديل جهاز' : 'إضافة جهاز NVR', f, [['حفظ', collect, true], ['إلغاء', null]]);
+  const f = col();
+  f.append(field(t('dev.fName'), 'Name', 'text', d.name),
+    two(field(t('dev.fHost'), 'Host', 'text', d.host), field(t('username'), 'Username', 'text', d.username)),
+    field(t(d.id ? 'dev.fPassKeep' : 'dev.fPassNew'), 'Password', 'password', ''),
+    two(field(t('dev.fHttp'), 'HTTPPort', 'number', d.httpPort), field(t('dev.fRtsp'), 'RTSPPort', 'number', d.rtspPort)),
+    field(t('dev.fOffset'), 'ClockOffsetMin', 'number', d.clockOffsetMin),
+    field(t('dev.fAuto'), 'ClockAuto', 'checkbox', d.clockAuto),
+    field(t('dev.fUtc'), 'ClockWireUTC', 'checkbox', d.clockWireUTC),
+    field('HTTPS', 'HTTPS', 'checkbox', d.https));
+  const v = await modal(t(d.id ? 'dev.formEdit' : 'dev.formAdd'), f, [[t('save'), () => collect(f, {ID: d.id || ''}), true], [t('cancel'), null]]);
   if (!v) return;
-  try { const id = await api('saveDevice', v); toast('تم الحفظ. الخطوة التالية: اختبار الاتصال ثم جلب القنوات'); dv.sel = {id}; devLoad(); } catch (e) { fail(e); }
+  try { const id = await api('saveDevice', v); toast(t('dev.saved')); dv.sel = {id}; devLoad(); } catch (e) { fail(e); }
 }
+
+// ---------- USERS & AUDIT ----------
+const roleOpts = () => ['admin', 'operator', 'viewer'].map(r => [r, t('role')[r]]);
+async function usersLoad() {
+  let us; try { us = await api('users.list'); } catch (e) { return fail(e); }
+  const box = $('#ulist'); box.textContent = '';
+  for (const u of us) {
+    const it = el('div', 'it'); const l = el('div');
+    l.append(el('div', null, u.username + (u.id === session.user.id ? ' ' + t('users.you') : '')), el('small', null, t('role')[u.role] + (u.disabled ? ' · ' + t('users.disabled') : '')));
+    it.append(l, el('span', 'dot ' + (u.disabled ? 'bad' : 'ok')));
+    it.onclick = () => userForm(u);
+    box.appendChild(it);
+  }
+  auditLoad();
+}
+async function userForm(u) {
+  const f = col();
+  if (!u) f.append(field(t('username'), 'Username', 'text', ''));
+  f.append(field(t('users.role'), 'Role', 'select', u ? u.role : 'operator', roleOpts()));
+  f.append(field(u ? t('users.resetPass') : t('password'), 'Password', 'password', ''));
+  if (u) f.append(field(t('users.disabled'), 'Disabled', 'checkbox', u.disabled));
+  const btns = [[t('save'), () => collect(f), true], [t('cancel'), null]];
+  if (u && u.id !== session.user.id) btns.splice(1, 0, [t('users.del'), 'del']);
+  const v = await modal(u ? t('users.edit', u.username) : t('users.new'), f, btns);
+  if (!v) return;
+  try {
+    if (v === 'del') { const ok = await modal(t('users.delQ', u.username), el('div'), [[t('delete'), true, true], [t('cancel'), false]]); if (ok) await api('users.delete', {ID: u.id}); }
+    else if (!u) await api('users.create', v);
+    else { await api('users.update', {ID: u.id, Role: v.Role, Disabled: v.Disabled}); if (v.Password) await api('users.password', {ID: u.id, Password: v.Password}); }
+    toast(t('users.saved'));
+  } catch (e) { fail(e); }
+  usersLoad();
+}
+$('#bAddUser').onclick = () => userForm(null);
+async function auditLoad() {
+  let es; try { es = await api('audit', {q: $('#auq').value}); } catch (e) { return; }
+  const tb = $('#aulist'); tb.textContent = '';
+  for (const e of es) { const d = new Date(e.ts); tb.appendChild(Object.assign(el('tr'), {})).append(el('td', null, ymd(d) + ' ' + hms(d)), el('td', null, e.username), el('td', null, e.action), el('td', null, e.detail)); }
+}
+$('#auq').oninput = () => debounce(auditLoad);
 
 // ---------- DIAG ----------
 let diagT;
 async function diagLoad() { clearInterval(diagT); const go = async () => { if (view !== 'diag') return clearInterval(diagT); try { $('#diagText').textContent = await api('diag'); } catch (e) {} }; go(); diagT = setInterval(go, 2000); }
-
-$('#bExport').onclick = async () => { try { const p = await api('exportDiag'); toast('حُفظت على سطح المكتب: ' + p.split('\\').pop() + ' — لا تحتوي كلمات مرور'); } catch (e) { fail(e); } };
+$('#bExport').onclick = async () => { try { const p = await api('exportDiag'); toast(t('diag.saved', p.split('\\').pop())); } catch (e) { fail(e); } };
 
 // ---------- start ----------
 (async () => {
-  try { const i = await api('init'); if (i.mediaErr) { const b = $('#mediaBanner'); b.textContent = 'محرك الفيديو غير متوفر: ' + i.mediaErr; b.classList.remove('hide'); } } catch (e) {}
-  liveEnter(); drawTL();
+  applyLang();
+  let s; try { s = await api('session'); } catch (e) { s = {}; }
+  LANG = s.lang || 'ar'; applyLang();
+  if (s.user) enter(s); else showAuth(!!s.needSetup);
 })();
 </script>
 </body>

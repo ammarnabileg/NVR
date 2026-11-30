@@ -1,0 +1,278 @@
+//go:build windows
+
+package webui
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"sync/atomic"
+
+	"github.com/ammarnabileg/nvr/internal/auth"
+)
+
+var curLang atomic.Value // "ar" | "en"
+
+func uiLang() string {
+	if v, _ := curLang.Load().(string); v != "" {
+		return v
+	}
+	return "ar"
+}
+
+// tr picks the string for the current UI language.
+func tr(ar, en string) string {
+	if uiLang() == "en" {
+		return en
+	}
+	return ar
+}
+
+var errNotLoggedIn = errors.New("not logged in")
+var errForbidden = errors.New("forbidden")
+
+var authMessages = map[error][2]string{
+	auth.ErrBadLogin:   {"اسم المستخدم أو كلمة المرور غير صحيحة", "Wrong username or password"},
+	auth.ErrLocked:     {"محاولات فاشلة كثيرة. حاول بعد دقيقة", "Too many failed attempts. Try again in a minute"},
+	auth.ErrWeak:       {"كلمة المرور يجب ألا تقل عن 8 أحرف", "Password must be at least 8 characters"},
+	auth.ErrLastAdmin:  {"لا يمكن حذف أو تعطيل أو تخفيض آخر مسؤول نشط", "Cannot remove, disable or demote the last active admin"},
+	auth.ErrBadRole:    {"دور غير صالح", "Invalid role"},
+	auth.ErrBadName:    {"اسم مستخدم غير صالح (2–64 حرفًا بدون مسافات)", "Invalid username (2–64 characters, no spaces)"},
+	auth.ErrUserExists: {"اسم المستخدم موجود بالفعل", "Username already exists"},
+	errNotLoggedIn:     {"انتهت الجلسة. سجّل الدخول مجددًا", "Session ended. Please sign in again"},
+	errForbidden:       {"ليست لديك صلاحية لهذا الإجراء", "You do not have permission for this action"},
+}
+
+// methodPerm: every bridged method that needs a signed-in user, and the
+// permission it needs. Methods missing here and from publicMethods are refused.
+var methodPerm = map[string]auth.Perm{
+	"init": auth.PermLive, "tree": auth.PermLive, "groups": auth.PermLive,
+	"live.apply": auth.PermLive, "live.rects": auth.PermLive, "live.state": auth.PermLive,
+	"live.leave": auth.PermLive, "video.hidden": auth.PermLive,
+	"saveGroup": auth.PermLayouts, "saveLayout": auth.PermLayouts, "renameCamera": auth.PermLayouts,
+	"pb.open": auth.PermPlayback, "pb.rects": auth.PermPlayback, "pb.state": auth.PermPlayback,
+	"pb.seek": auth.PermPlayback, "pb.play": auth.PermPlayback, "pb.pause": auth.PermPlayback, "pb.leave": auth.PermPlayback,
+	"devices": auth.PermDevices, "saveDevice": auth.PermDevices, "deleteDevice": auth.PermDevices,
+	"testDevice": auth.PermDevices, "syncDevice": auth.PermDevices, "resetPin": auth.PermDevices,
+	"diag": auth.PermDiag, "exportDiag": auth.PermDiag,
+}
+
+var publicMethods = map[string]bool{"session": true, "setup": true, "login": true}
+
+func (a *App) currentUser() *auth.User {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.user
+}
+
+// dispatch is the single gate: authentication, authorisation (enforced in Go,
+// not by hiding buttons) and auditing of security-relevant actions.
+func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
+	var args map[string]json.RawMessage
+	_ = json.Unmarshal(raw, &args)
+	str := func(k string) string { var s string; _ = json.Unmarshal(args[k], &s); return s }
+
+	if publicMethods[method] {
+		return a.sessionMethod(method, str)
+	}
+	u := a.currentUser()
+	if u == nil {
+		return nil, errNotLoggedIn
+	}
+	switch method { // account methods for the signed-in user
+	case "logout":
+		a.leaveVideo()
+		_ = a.Auth.Audit(u.Username, "logout", "")
+		a.mu.Lock()
+		a.user = nil
+		a.mu.Unlock()
+		return nil, nil
+	case "setLang":
+		l := str("lang")
+		if err := a.Auth.SetLang(u.ID, l); err != nil {
+			return nil, err
+		}
+		curLang.Store(l)
+		a.mu.Lock()
+		if a.user != nil {
+			a.user.Lang = l
+		}
+		a.mu.Unlock()
+		return nil, nil
+	case "me.password":
+		if _, err := a.Auth.Login(u.Username, str("old")); err != nil {
+			return nil, err
+		}
+		if err := a.Auth.SetPassword(u.ID, str("new")); err != nil {
+			return nil, err
+		}
+		_ = a.Auth.Audit(u.Username, "password.changed", "self")
+		return nil, nil
+	}
+	if strings.HasPrefix(method, "users.") || method == "audit" {
+		if !u.Role.Can(auth.PermUsers) {
+			return nil, errForbidden
+		}
+		return a.usersMethod(u, method, raw, str)
+	}
+	perm, ok := methodPerm[method]
+	if !ok || !u.Role.Can(perm) {
+		return nil, errForbidden
+	}
+	res, err := a.handle(method, raw)
+	if err == nil {
+		a.auditAction(u, method, raw)
+	}
+	return res, err
+}
+
+func (a *App) sessionMethod(method string, str func(string) string) (any, error) {
+	switch method {
+	case "session":
+		has, err := a.Auth.HasUsers()
+		if err != nil {
+			return nil, err
+		}
+		u := a.currentUser()
+		out := map[string]any{"needSetup": !has, "lang": uiLang()}
+		if u != nil {
+			out["user"] = u
+			out["perms"] = u.Role.Perms()
+		}
+		return out, nil
+	case "setup": // first run only: create the first admin
+		has, err := a.Auth.HasUsers()
+		if err != nil {
+			return nil, err
+		}
+		if has {
+			return nil, errForbidden
+		}
+		u, err := a.Auth.Create(str("username"), str("password"), auth.Admin)
+		if err != nil {
+			return nil, err
+		}
+		_ = a.Auth.Audit(u.Username, "setup", "first admin created")
+		if l := str("lang"); l == "en" || l == "ar" {
+			_ = a.Auth.SetLang(u.ID, l)
+			u.Lang = l
+		}
+		return a.signIn(u), nil
+	case "login":
+		u, err := a.Auth.Login(str("username"), str("password"))
+		if err != nil {
+			return nil, err
+		}
+		return a.signIn(u), nil
+	}
+	return nil, errForbidden
+}
+
+func (a *App) signIn(u auth.User) map[string]any {
+	a.mu.Lock()
+	a.user = &u
+	a.mu.Unlock()
+	curLang.Store(u.Lang)
+	return map[string]any{"user": u, "perms": u.Role.Perms(), "lang": u.Lang}
+}
+
+// leaveVideo closes every live/playback session (logout, lock).
+func (a *App) leaveVideo() {
+	a.pbClose()
+	a.live.close()
+	a.live = newLiveState(a)
+}
+
+func (a *App) usersMethod(me *auth.User, method string, raw json.RawMessage, str func(string) string) (any, error) {
+	var in struct {
+		ID, Username, Password string
+		Role                   auth.Role
+		Disabled               bool
+	}
+	_ = json.Unmarshal(raw, &in)
+	switch method {
+	case "users.list":
+		return a.Auth.List()
+	case "users.create":
+		u, err := a.Auth.Create(in.Username, in.Password, in.Role)
+		if err == nil {
+			_ = a.Auth.Audit(me.Username, "user.created", fmt.Sprintf("%s role=%s", u.Username, u.Role))
+		}
+		return u, err
+	case "users.update":
+		if err := a.Auth.Update(in.ID, in.Role, in.Disabled); err != nil {
+			return nil, err
+		}
+		t, _ := a.Auth.Get(in.ID)
+		_ = a.Auth.Audit(me.Username, "user.updated", fmt.Sprintf("%s role=%s disabled=%v", t.Username, in.Role, in.Disabled))
+		return nil, nil
+	case "users.password":
+		if err := a.Auth.SetPassword(in.ID, in.Password); err != nil {
+			return nil, err
+		}
+		t, _ := a.Auth.Get(in.ID)
+		_ = a.Auth.Audit(me.Username, "password.reset", t.Username)
+		return nil, nil
+	case "users.delete":
+		if in.ID == me.ID {
+			return nil, errForbidden
+		}
+		t, _ := a.Auth.Get(in.ID)
+		if err := a.Auth.Delete(in.ID); err != nil {
+			return nil, err
+		}
+		_ = a.Auth.Audit(me.Username, "user.deleted", t.Username)
+		return nil, nil
+	case "audit":
+		return a.Auth.AuditList(1000, str("q"))
+	}
+	return nil, errForbidden
+}
+
+// auditAction records who looked at what (evidence trail) and admin changes.
+func (a *App) auditAction(u *auth.User, method string, raw json.RawMessage) {
+	camNames := func(ids []string) string {
+		var n []string
+		for _, id := range ids {
+			if c, err := a.Cat.Camera(id); err == nil {
+				n = append(n, c.DeviceName+"/"+c.Label())
+			}
+		}
+		return strings.Join(n, ", ")
+	}
+	switch method {
+	case "pb.open":
+		var in struct {
+			Cams       []string
+			Date, Time string
+		}
+		_ = json.Unmarshal(raw, &in)
+		_ = a.Auth.Audit(u.Username, "playback.open", fmt.Sprintf("%s %s: %s", in.Date, in.Time, camNames(in.Cams)))
+	case "live.apply":
+		var in struct{ Cells map[int]string }
+		_ = json.Unmarshal(raw, &in)
+		var ids []string
+		for _, id := range in.Cells {
+			if id != "" {
+				ids = append(ids, id)
+			}
+		}
+		key := strings.Join(ids, ",")
+		a.mu.Lock()
+		changed := key != a.lastLiveAudit
+		a.lastLiveAudit = key
+		a.mu.Unlock()
+		if changed {
+			_ = a.Auth.Audit(u.Username, "live.view", camNames(ids))
+		}
+	case "saveDevice", "deleteDevice", "syncDevice", "resetPin":
+		var in map[string]any
+		_ = json.Unmarshal(raw, &in)
+		delete(in, "Password")
+		b, _ := json.Marshal(in)
+		_ = a.Auth.Audit(u.Username, "device."+method, string(b))
+	case "saveGroup", "saveLayout", "renameCamera":
+		_ = a.Auth.Audit(u.Username, method, "")
+	}
+}
