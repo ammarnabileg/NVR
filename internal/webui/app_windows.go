@@ -11,8 +11,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"runtime"
 	"runtime/debug"
 	"sync"
+	"time"
 	"unsafe"
 
 	webview2 "github.com/jchv/go-webview2"
@@ -112,7 +114,10 @@ func (a *App) Run() error {
 		return err
 	}
 	a.w.SetHtml(indexHTML)
+	stop := make(chan struct{})
+	go a.watchdog(stop)
 	a.w.Run()
+	close(stop)
 	a.shutdown()
 	return nil
 }
@@ -163,4 +168,40 @@ func describe(err error) string {
 		return err.Error()
 	}
 	return msg + " (" + err.Error() + ")"
+}
+
+// watchdog detects a stalled UI thread and writes every goroutine's stack to
+// the log once per stall, so a "freeze" report shows exactly where the UI
+// thread is blocked (a syscall into mpv, WebView2, a lock...).
+func (a *App) watchdog(stop chan struct{}) {
+	t := time.NewTicker(2 * time.Second)
+	defer t.Stop()
+	dumped := false
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+		}
+		pong := make(chan struct{})
+		a.w.Dispatch(func() { close(pong) })
+		select {
+		case <-pong:
+			if dumped {
+				log.Print("watchdog: UI thread responsive again")
+			}
+			dumped = false
+		case <-time.After(5 * time.Second):
+			if !dumped {
+				buf := make([]byte, 1<<20)
+				n := runtime.Stack(buf, true)
+				lv, pbn := a.Diag.Total()
+				log.Printf("watchdog: UI thread STALLED >5s (live=%d playback=%d). goroutines:\n%s", lv, pbn, buf[:n])
+				dumped = true
+			}
+			<-pong
+		case <-stop:
+			return
+		}
+	}
 }

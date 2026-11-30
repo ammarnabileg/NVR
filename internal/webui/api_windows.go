@@ -362,14 +362,7 @@ func (ls *liveState) apply(grid int, cells map[int]string, zoom int) error {
 			continue
 		}
 		if !bound {
-			var err error
-			var p media.Player
-			ls.a.onUI(func() {
-				var w *vwin
-				if w, err = ls.a.video.get(fmt.Sprintf("live:%d", i)); err == nil {
-					p = w.player
-				}
-			})
+			p, err := ls.a.videoPlayer(fmt.Sprintf("live:%d", i))
 			if err != nil {
 				return err
 			}
@@ -504,13 +497,7 @@ func (a *App) pbOpen(ids []string, date, clock string) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		var p media.Player
-		a.onUI(func() {
-			var w *vwin
-			if w, err = a.video.get(fmt.Sprintf("pb:%d", i)); err == nil {
-				p = w.player
-			}
-		})
+		p, err := a.videoPlayer(fmt.Sprintf("pb:%d", i))
 		if err != nil {
 			return nil, err
 		}
@@ -571,4 +558,15 @@ func (a *App) pbState() map[string]any {
 		a.w.Dispatch(func() { a.video.setShow(key, show) })
 	}
 	return map[string]any{"open": true, "now": pb.Now().UnixMilli(), "playing": pb.Playing(), "lanes": lanes}
+}
+
+// videoPlayer: window created on the UI thread, player created off it.
+func (a *App) videoPlayer(key string) (media.Player, error) {
+	var w *vwin
+	var err error
+	a.onUI(func() { w, err = a.video.window(key) })
+	if err != nil {
+		return nil, err
+	}
+	return a.video.attach(w)
 }

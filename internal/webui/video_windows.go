@@ -22,7 +22,7 @@ type videoLayer struct {
 	factory media.Factory
 	mu      sync.Mutex
 	wins    map[string]*vwin
-	hidden  bool // a modal is open in the page
+	hidden  bool         // a modal is open in the page
 	ui      func(func()) // posts to the UI thread (non-blocking)
 }
 
@@ -45,13 +45,15 @@ func newVideoLayer(parent win.HWND, f media.Factory, ui func(func())) *videoLaye
 func (v *videoLayer) dispose(w *vwin) {
 	procShowWindowAsync.Call(uintptr(w.hwnd), win.SW_HIDE)
 	go func() {
-		w.player.Close()
+		if w.player != nil {
+			w.player.Close()
+		}
 		v.ui(func() { win.DestroyWindow(w.hwnd) })
 	}()
 }
 
-// get returns (creating if needed) the window and player for key.
-func (v *videoLayer) get(key string) (*vwin, error) {
+// window returns (creating if needed) the native window for key. UI thread only.
+func (v *videoLayer) window(key string) (*vwin, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if w := v.wins[key]; w != nil {
@@ -63,14 +65,28 @@ func (v *videoLayer) get(key string) (*vwin, error) {
 	if h == 0 {
 		return nil, syscall.GetLastError()
 	}
-	p, err := v.factory(uintptr(h))
-	if err != nil {
-		win.DestroyWindow(h)
-		return nil, err
-	}
-	w := &vwin{hwnd: h, player: p}
+	w := &vwin{hwnd: h}
 	v.wins[key] = w
 	return w, nil
+}
+
+// attach creates the libmpv player for w. Must NOT run on the UI thread:
+// mpv_initialize may need the parent window's thread to answer messages.
+func (v *videoLayer) attach(w *vwin) (media.Player, error) {
+	v.mu.Lock()
+	p := w.player
+	v.mu.Unlock()
+	if p != nil {
+		return p, nil
+	}
+	p, err := v.factory(uintptr(w.hwnd))
+	if err != nil {
+		return nil, err
+	}
+	v.mu.Lock()
+	w.player = p
+	v.mu.Unlock()
+	return p, nil
 }
 
 // place moves a window to the tile rectangle reported by the page.
@@ -152,7 +168,7 @@ func (v *videoLayer) releaseKey(key string) {
 func (v *videoLayer) player(key string) media.Player {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if w := v.wins[key]; w != nil {
+	if w := v.wins[key]; w != nil && w.player != nil {
 		return w.player
 	}
 	return nil
