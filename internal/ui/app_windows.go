@@ -196,7 +196,7 @@ func (a *App) refreshDiag() {
 	if a.MediaErr != nil {
 		rep = "محرك الفيديو: غير متوفر — " + a.MediaErr.Error() + "\r\n" + rep
 	} else {
-		rep = "محرك الفيديو: libmpv (hwdec=" + media.HWDec + ")\r\n" + rep
+		rep = "محرك الفيديو: libmpv (hwdec=" + media.EffectiveHWDec() + ")\r\n" + rep
 	}
 	if a.diagText.Text() != rep {
 		a.diagText.SetText(rep)

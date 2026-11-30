@@ -62,7 +62,22 @@ func Available() error {
 
 // HWDec selects the decoder policy. "auto-safe" lets mpv pick d3d11va/dxva2
 // and fall back to software; the actual one is reported via Stats().Hwdec.
-var HWDec = "auto-safe"
+var HWDec = "d3d11va"
+
+// swOnly flips to true the first time a player ends up decoding in software
+// although hardware was requested: every later player then skips the
+// hardware probe. Field log (server without GPU): each stream start tried
+// dxva2 ("Could not create the surfaces") then CUDA ("Cannot load
+// nvcuda.dll") before falling back, garbling the first frames every time.
+var swOnly atomic.Bool
+
+// EffectiveHWDec is what new players will use.
+func EffectiveHWDec() string {
+	if swOnly.Load() {
+		return "no"
+	}
+	return HWDec
+}
 
 type mpv struct {
 	h       uintptr
@@ -84,7 +99,8 @@ func NewMPV(window uintptr) (Player, error) {
 	opts := [][2]string{
 		{"wid", strconv.FormatUint(uint64(window), 10)},
 		{"vo", "gpu"},
-		{"hwdec", HWDec},
+		{"hwdec", EffectiveHWDec()},
+		{"msg-level", "all=error,ffmpeg=fatal"},
 		{"idle", "yes"},
 		{"keep-open", "no"},
 		{"osc", "no"},
@@ -183,8 +199,11 @@ func (m *mpv) Load(s provider.Stream, mode Mode) error {
 		return errors.New("player closed")
 	}
 	if mode == ModeLive {
-		_ = m.setProp("profile", "low-latency")
+		// NOT profile=low-latency: it zeroes the probe time and H.265
+		// streams then failed with "Could not find codec parameters ...
+		// unspecified size" (field log), which caused reconnect loops.
 		_ = m.setProp("cache", "no")
+		_ = m.setProp("demuxer-lavf-analyzeduration", "1")
 	} else {
 		_ = m.setProp("cache", "yes")
 		_ = m.setProp("demuxer-max-bytes", "32MiB") // RAM only (cache-on-disk=no)
@@ -290,6 +309,17 @@ func (m *mpv) loop() {
 		case evShutdown:
 			return // deferred cleanup invalidates m.h before destroying
 		case evPlaybackRestart:
+			if HWDec != "no" && !swOnly.Load() {
+				m.mu.Lock()
+				cur := ""
+				if m.h != 0 {
+					cur = m.prop("hwdec-current")
+				}
+				m.mu.Unlock()
+				if cur == "no" {
+					swOnly.Store(true) // no usable GPU decoder on this machine
+				}
+			}
 			m.emit(Event{Kind: EventPlaying})
 		case evEndFile:
 			if ev.Data != 0 {

@@ -261,7 +261,7 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 			}
 			return id
 		})
-		eng := "libmpv (hwdec=" + media.HWDec + ")"
+		eng := "libmpv (hwdec=" + media.EffectiveHWDec() + ")"
 		if a.MediaErr != nil {
 			eng = "غير متوفر — " + a.MediaErr.Error()
 		}
