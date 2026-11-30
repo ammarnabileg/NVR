@@ -142,7 +142,8 @@ Step "Done"
 Write-Host "App:        $exe"
 Write-Host "Probe tool: $(Join-Path $Dir 'dist\NVRViewer\nvrprobe.exe')"
 Write-Host "Log file:   $env:APPDATA\NVRViewer\viewer.log"
-Write-Host "Example:    & '$(Join-Path $Dir 'dist\NVRViewer\nvrprobe.exe')' -host 192.168.1.100 -user viewer info"
+Write-Host "Example:    cd $(Join-Path $Dir 'dist\NVRViewer')"
+Write-Host "            .\nvrprobe.exe -host 192.168.1.100 -user viewer info"
 
 if (-not $NoLaunch) {
     Step "Starting NVR Viewer"
