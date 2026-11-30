@@ -110,6 +110,10 @@ func (a *App) Run() error {
 		a.pb.leave()
 	})
 	go a.ticker()
+	go func() { // one-shot diagnostics for the "blank window" field issue
+		time.Sleep(4 * time.Second)
+		a.mw.Synchronize(func() { log.Print(dumpWindowTree(a.mw.Handle())) })
+	}()
 	if a.MediaErr != nil {
 		walk.MsgBox(a.mw, "محرك الفيديو غير متوفر",
 			"تعذّر تحميل libmpv-2.dll. يمكنك إدارة الأجهزة والقنوات، لكن العرض والمراجعة معطّلان.\r\n"+

@@ -46,7 +46,11 @@ func main() {
 		Cat:      catalog.New(db, credentials.NewSystem()),
 		Diag:     diag.New(),
 		NewVideo: media.NewMPV,
-		MediaErr: media.Available(),
+	}
+	if os.Getenv("NVR_SKIP_MPV") != "" { // diagnostics: do not load libmpv at all
+		app.MediaErr = fmt.Errorf("disabled by NVR_SKIP_MPV")
+	} else {
+		app.MediaErr = media.Available()
 	}
 	log.Printf("media engine: %v", app.MediaErr)
 	if err := app.Run(); err != nil {
