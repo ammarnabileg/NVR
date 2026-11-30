@@ -223,11 +223,9 @@ func fixTabHeader(tw *walk.TabWidget) {
 		return
 	}
 	hw := win.HWND(h)
+	// Attempt 3: keep the mirrored layout (pages are positioned from it) and
+	// only drop RTL *reading*, which double-flips the caption glyphs.
 	ex := win.GetWindowLong(hw, win.GWL_EXSTYLE)
-	win.SetWindowLong(hw, win.GWL_EXSTYLE, (ex&^win.WS_EX_LAYOUTRTL)|win.WS_EX_RTLREADING)
-	// The tab control is a sibling of the pages: it must not paint over them.
-	st := win.GetWindowLong(hw, win.GWL_STYLE)
-	win.SetWindowLong(hw, win.GWL_STYLE, st|win.WS_CLIPSIBLINGS)
-	win.SetWindowPos(hw, win.HWND_BOTTOM, 0, 0, 0, 0, win.SWP_NOMOVE|win.SWP_NOSIZE|win.SWP_NOACTIVATE|win.SWP_FRAMECHANGED)
-	win.RedrawWindow(tw.Handle(), nil, 0, win.RDW_INVALIDATE|win.RDW_ERASE|win.RDW_ALLCHILDREN)
+	win.SetWindowLong(hw, win.GWL_EXSTYLE, ex&^win.WS_EX_RTLREADING)
+	win.InvalidateRect(hw, nil, false)
 }
