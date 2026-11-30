@@ -74,7 +74,7 @@ func (a *App) Run() error {
 	a.stop = make(chan struct{})
 	a.dev = &devicesTab{app: a}
 	a.lv = &liveTab{app: a}
-	a.pb = &playbackTab{app: a}
+	a.pb = &playbackTab{app: a, spanIdx: 1}
 	err := MainWindow{
 		AssignTo: &a.mw,
 		Title:    "عارض أجهزة NVR",

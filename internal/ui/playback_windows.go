@@ -19,13 +19,16 @@ var spans = []time.Duration{24 * time.Hour, 6 * time.Hour, time.Hour, 15 * time.
 type playbackTab struct {
 	app      *App
 	search   *walk.LineEdit
-	camTV    *walk.TableView
+	tree     *walk.TreeView
+	chosenLB *walk.ListBox
+	dateL    *walk.Label
+	playBtn  *walk.PushButton
+	spanIdx  int
 	cams     []*camRow
 	chosen   []catalog.Camera
 	chosenL  *walk.Label
 	date     *walk.DateEdit
 	clock    *walk.LineEdit
-	spanCB   *walk.ComboBox
 	cursorL  *walk.Label
 	host     *walk.Composite
 	tl       *walk.CustomWidget
@@ -38,53 +41,47 @@ type playbackTab struct {
 }
 
 func (t *playbackTab) page() TabPage {
+	span := func(i int) func() {
+		return func() {
+			t.spanIdx = i
+			if t.ready {
+				t.tl.Invalidate()
+			}
+		}
+	}
 	return TabPage{
 		Title:  "المراجعة (Playback)",
-		Layout: HBox{MarginsZero: true},
+		Layout: HBox{MarginsZero: true, Spacing: 0},
 		Children: []Widget{
-			Composite{StretchFactor: 4, Layout: VBox{MarginsZero: true}, Children: []Widget{
+			Composite{StretchFactor: 4, Layout: VBox{Margins: Margins{Left: 8, Top: 8, Right: 8, Bottom: 8}}, Children: []Widget{
 				Composite{AssignTo: &t.host, StretchFactor: 4, MinSize: Size{Height: 320}, Background: SolidColorBrush{Color: walk.RGB(18, 18, 20)}},
 				Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
-					PushButton{Text: "تشغيل", OnClicked: func() {
-						if t.coord != nil {
-							t.coord.Play()
-						}
-					}},
-					PushButton{Text: "إيقاف مؤقت", OnClicked: func() {
-						if t.coord != nil {
-							t.coord.Pause()
-						}
-					}},
-					Label{Text: "نطاق الخط الزمني:"},
-					ComboBox{AssignTo: &t.spanCB, Model: []string{"24 ساعة", "6 ساعات", "ساعة", "15 دقيقة"}, CurrentIndex: 1,
-						OnCurrentIndexChanged: func() {
-							if t.ready {
-								t.tl.Invalidate()
-							}
-						}},
-					Label{AssignTo: &t.cursorL, Font: Font{PointSize: 12, Bold: true}},
+					PushButton{Text: "15د", MaxSize: Size{Width: 50}, OnClicked: span(3)},
+					PushButton{Text: "ساعة", MaxSize: Size{Width: 50}, OnClicked: span(2)},
+					PushButton{Text: "6س", MaxSize: Size{Width: 50}, OnClicked: span(1)},
+					PushButton{Text: "24س", MaxSize: Size{Width: 50}, OnClicked: span(0)},
 					HSpacer{},
+					Label{AssignTo: &t.dateL, TextColor: walk.RGB(90, 96, 110)},
+					Label{AssignTo: &t.cursorL, Text: "--:--:--", Font: Font{Family: "Segoe UI", PointSize: 18, Bold: true}},
+					PushButton{Text: "+30ث", MaxSize: Size{Width: 60}, OnClicked: func() { t.jump(30 * time.Second) }},
+					PushButton{AssignTo: &t.playBtn, Text: "⏸  إيقاف", MinSize: Size{Width: 100}, OnClicked: t.togglePlay},
+					PushButton{Text: "−30ث", MaxSize: Size{Width: 60}, OnClicked: func() { t.jump(-30 * time.Second) }},
 				}},
 				CustomWidget{AssignTo: &t.tl, MinSize: Size{Height: 8*22 + 24}, MaxSize: Size{Height: 8*22 + 24},
 					DoubleBuffering: true, Paint: t.paint},
+				Label{Text: "■ أخضر: تسجيل متاح     ■ رمادي: لا يوجد تسجيل     | أحمر: المؤشر المشترك — اسحب على الخط الزمني للانتقال", TextColor: walk.RGB(90, 96, 110)},
 			}},
-			Composite{MaxSize: Size{Width: 300}, Layout: VBox{}, Children: []Widget{
-				Label{Text: "بحث عن كاميرا:"},
-				LineEdit{AssignTo: &t.search, OnTextChanged: t.refreshCams},
-				TableView{AssignTo: &t.camTV, MultiSelection: true, Columns: []TableViewColumn{
-					{Title: "الكاميرا", DataMember: "Label", Width: 150},
-					{Title: "الجهاز", DataMember: "Device", Width: 110},
-				}},
-				Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
-					PushButton{Text: "إضافة المحدد", OnClicked: t.add},
-					PushButton{Text: "مسح القائمة", OnClicked: func() { t.chosen = nil; t.showChosen() }},
-				}},
-				Label{AssignTo: &t.chosenL, Text: "لم تُختر كاميرات (حتى 8)"},
-				Label{Text: "التاريخ:"},
+			Composite{MinSize: Size{Width: 300}, MaxSize: Size{Width: 300}, Layout: VBox{}, Children: []Widget{
+				Label{Text: "التاريخ", TextColor: walk.RGB(90, 96, 110)},
 				DateEdit{AssignTo: &t.date},
-				Label{Text: "الوقت (HH:MM أو HH:MM:SS):"},
+				Label{Text: "الوقت (HH:MM أو HH:MM:SS)", TextColor: walk.RGB(90, 96, 110)},
 				LineEdit{AssignTo: &t.clock, Text: "10:15"},
-				PushButton{Text: "فتح المراجعة", OnClicked: t.open},
+				Label{AssignTo: &t.chosenL, Text: "الكاميرات المختارة (0 من 8) — نقر مزدوج للحذف", TextColor: walk.RGB(90, 96, 110)},
+				ListBox{AssignTo: &t.chosenLB, MaxSize: Size{Height: 170}, OnItemActivated: t.removeChosen},
+				Label{Text: "إضافة كاميرا — نقر مزدوج", TextColor: walk.RGB(90, 96, 110)},
+				LineEdit{AssignTo: &t.search, CueBanner: "بحث", OnTextChanged: t.refreshCams},
+				TreeView{AssignTo: &t.tree, OnItemActivated: t.add},
+				PushButton{Text: "فتح المراجعة", MinSize: Size{Height: 40}, OnClicked: t.open},
 			}},
 		},
 	}
@@ -127,39 +124,57 @@ func (t *playbackTab) refreshCams() {
 	if !t.ready {
 		return
 	}
-	cs, err := t.app.Cat.Search(t.search.Text(), 500)
-	if err == nil {
-		t.cams = camRows(cs)
-		t.camTV.SetModel(t.cams)
-	}
+	loadTree(t.tree, t.app.Cat, t.search.Text())
 }
 
 func (t *playbackTab) add() {
-	for _, i := range t.camTV.SelectedIndexes() {
-		if i >= len(t.cams) || len(t.chosen) >= playback.MaxLanes {
-			continue
-		}
-		dup := false
-		for _, c := range t.chosen {
-			dup = dup || c.ID == t.cams[i].cam.ID
-		}
-		if !dup {
-			t.chosen = append(t.chosen, t.cams[i].cam)
+	c, ok := selectedCamera(t.tree)
+	if !ok || len(t.chosen) >= playback.MaxLanes {
+		return
+	}
+	for _, x := range t.chosen {
+		if x.ID == c.ID {
+			return
 		}
 	}
+	t.chosen = append(t.chosen, c)
 	t.showChosen()
 }
 
-func (t *playbackTab) showChosen() {
-	if len(t.chosen) == 0 {
-		t.chosenL.SetText("لم تُختر كاميرات (حتى 8)")
-		return
+func (t *playbackTab) removeChosen() {
+	i := t.chosenLB.CurrentIndex()
+	if i >= 0 && i < len(t.chosen) {
+		t.chosen = append(t.chosen[:i], t.chosen[i+1:]...)
+		t.showChosen()
 	}
+}
+
+func (t *playbackTab) showChosen() {
 	var n []string
 	for _, c := range t.chosen {
-		n = append(n, c.Label())
+		n = append(n, c.Label()+"  ·  "+c.DeviceName)
 	}
-	t.chosenL.SetText(fmt.Sprintf("%d/8: %s", len(t.chosen), strings.Join(n, "، ")))
+	t.chosenLB.SetModel(n)
+	t.chosenL.SetText(fmt.Sprintf("الكاميرات المختارة (%d من 8) — نقر مزدوج للحذف", len(t.chosen)))
+}
+
+func (t *playbackTab) togglePlay() {
+	if t.coord == nil {
+		return
+	}
+	if t.coord.Playing() {
+		t.coord.Pause()
+		t.playBtn.SetText("▶  تشغيل")
+	} else {
+		t.coord.Play()
+		t.playBtn.SetText("⏸  إيقاف")
+	}
+}
+
+func (t *playbackTab) jump(d time.Duration) {
+	if t.coord != nil {
+		t.coord.Seek(t.coord.Now().Add(d))
+	}
 }
 
 func parseClock(s string) (time.Duration, error) {
@@ -215,6 +230,7 @@ func (t *playbackTab) open() {
 	}
 	t.coord.SeekNow(at)
 	t.coord.Play()
+	t.playBtn.SetText("⏸  إيقاف")
 }
 
 func (t *playbackTab) layout() {
@@ -244,10 +260,7 @@ func (t *playbackTab) layout() {
 }
 
 func (t *playbackTab) window() (time.Time, time.Time) {
-	span := spans[0]
-	if i := t.spanCB.CurrentIndex(); i >= 0 {
-		span = spans[i]
-	}
+	span := spans[t.spanIdx]
 	start, end := t.day, t.day.Add(24*time.Hour)
 	if t.coord != nil && span < 24*time.Hour {
 		cur := t.coord.Now().In(time.Local)
@@ -351,7 +364,9 @@ func (t *playbackTab) tick() {
 		return
 	}
 	t.coord.Tick()
-	t.cursorL.SetText(t.coord.Now().In(time.Local).Format("2006-01-02 15:04:05"))
+	now := t.coord.Now().In(time.Local)
+	t.cursorL.SetText(now.Format("15:04:05"))
+	t.dateL.SetText(now.Format("2006-01-02"))
 	for i, l := range t.coord.Lanes() {
 		if i >= len(t.tiles) {
 			break

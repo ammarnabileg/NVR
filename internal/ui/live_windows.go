@@ -24,6 +24,7 @@ type videoTile struct {
 	video     *walk.Composite
 	player    media.Player
 	label     string
+	msg       *walk.Label // centred status text, covered by video once playing
 	lastClick time.Time
 }
 
@@ -36,11 +37,10 @@ type source struct {
 type liveTab struct {
 	app     *App
 	host    *walk.Composite
-	gridCB  *walk.ComboBox
+	gridBar *walk.Composite
+	tree    *walk.TreeView
 	srcCB   *walk.ComboBox
 	search  *walk.LineEdit
-	camTV   *walk.TableView
-	cams    []*camRow
 	tiles   [maxTiles]*videoTile
 	mgr     *live.Manager
 	grid    int
@@ -53,30 +53,34 @@ type liveTab struct {
 }
 
 func (t *liveTab) page() TabPage {
-	grids := []string{}
+	var gridBtns []Widget
 	for _, g := range catalog.Grids {
-		grids = append(grids, fmt.Sprint(g))
+		g := g
+		gridBtns = append(gridBtns, PushButton{MaxSize: Size{Width: 44}, MinSize: Size{Width: 44}, Text: fmt.Sprint(g),
+			OnClicked: func() { t.setGrid(g) }})
 	}
+	toolbar := append([]Widget{
+		PushButton{Text: "ملء الشاشة", OnClicked: func() { t.toggleZoom(t.sel) }},
+		PushButton{Text: "حفظ التوزيع", OnClicked: t.saveLayout},
+		PushButton{Text: "تفريغ المربع", OnClicked: func() { t.assign(t.sel, "") }},
+		HSpacer{},
+	}, gridBtns...)
+	toolbar = append(toolbar, Label{Text: "التوزيع:"})
 	return TabPage{
 		Title:  "اللايف",
-		Layout: HBox{MarginsZero: true},
+		Layout: HBox{MarginsZero: true, Spacing: 0},
 		Children: []Widget{
-			Composite{AssignTo: &t.host, StretchFactor: 4, Background: SolidColorBrush{Color: walk.RGB(18, 18, 20)}},
-			Composite{MaxSize: Size{Width: 300}, Layout: VBox{}, Children: []Widget{
-				Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
-					Label{Text: "عدد المربعات:"},
-					ComboBox{AssignTo: &t.gridCB, Model: grids, CurrentIndex: 3, OnCurrentIndexChanged: t.onGrid},
-				}},
-				Label{Text: "مجموعة / توزيع محفوظ:"},
+			Composite{StretchFactor: 4, Layout: VBox{Margins: Margins{Left: 8, Top: 8, Right: 8, Bottom: 8}}, Children: []Widget{
+				Composite{AssignTo: &t.gridBar, Layout: HBox{MarginsZero: true}, Children: toolbar},
+				Composite{AssignTo: &t.host, StretchFactor: 4, Background: SolidColorBrush{Color: walk.RGB(18, 18, 20)}},
+			}},
+			Composite{MinSize: Size{Width: 300}, MaxSize: Size{Width: 300}, Layout: VBox{}, Children: []Widget{
+				Label{Text: "بحث", TextColor: walk.RGB(90, 96, 110)},
+				LineEdit{AssignTo: &t.search, CueBanner: "كاميرا، جهاز أو مجموعة", OnTextChanged: t.refreshCams},
+				Label{Text: "المجموعات والتوزيعات", TextColor: walk.RGB(90, 96, 110)},
 				ComboBox{AssignTo: &t.srcCB, OnCurrentIndexChanged: t.onSource},
-				PushButton{Text: "حفظ التوزيع الحالي…", OnClicked: t.saveLayout},
-				PushButton{Text: "تفريغ المربع المحدد", OnClicked: func() { t.assign(t.sel, "") }},
-				Label{Text: "بحث ثم نقر مزدوج لوضع الكاميرا في المربع المحدد:"},
-				LineEdit{AssignTo: &t.search, OnTextChanged: t.refreshCams},
-				TableView{AssignTo: &t.camTV, OnItemActivated: t.onCamActivated, Columns: []TableViewColumn{
-					{Title: "الكاميرا", DataMember: "Label", Width: 150},
-					{Title: "الجهاز", DataMember: "Device", Width: 110},
-				}},
+				Label{Text: "الأجهزة — نقر مزدوج يضع الكاميرا في المربع المحدد", TextColor: walk.RGB(90, 96, 110)},
+				TreeView{AssignTo: &t.tree, OnItemActivated: t.onCamActivated},
 			}},
 		},
 	}
@@ -100,12 +104,16 @@ func (t *liveTab) init() {
 		vt.video, _ = walk.NewComposite(vt.outer)
 		vt.video.SetBackground(black)
 		noMirror(vt.video)
+		vt.msg, _ = walk.NewLabel(vt.video)
+		vt.msg.SetTextColor(walk.RGB(160, 165, 175))
+		vt.msg.SetTextAlignment(walk.AlignCenter)
 		vt.title.MouseDown().Attach(func(x, y int, b walk.MouseButton) { t.onTileClick(i) })
 		vt.outer.SetVisible(false)
 		t.tiles[i] = vt
 	}
 	t.host.SizeChanged().Attach(t.layoutTiles)
 	t.ready = true
+	t.markGrid()
 	t.reloadSources()
 	t.refreshCams()
 	t.layoutTiles()
@@ -133,17 +141,22 @@ func (t *liveTab) showStatus(s live.TileStatus) {
 	}
 	vt.title.SetText(txt)
 	vt.title.SetTextColor(stateColor(s.State))
+	switch s.State {
+	case live.Playing:
+		vt.msg.SetText("")
+	case live.Failed:
+		vt.msg.SetText(Describe(s.Err))
+	default:
+		vt.msg.SetText(st)
+	}
+	vt.msg.SetTextColor(stateColor(s.State))
 }
 
 func (t *liveTab) refreshCams() {
 	if !t.ready {
 		return
 	}
-	cs, err := t.app.Cat.Search(t.search.Text(), 500)
-	if err == nil {
-		t.cams = camRows(cs)
-		t.camTV.SetModel(t.cams)
-	}
+	loadTree(t.tree, t.app.Cat, t.search.Text())
 }
 
 func (t *liveTab) reloadSources() {
@@ -165,17 +178,6 @@ func (t *liveTab) reloadSources() {
 	t.srcCB.SetModel(names)
 }
 
-func (t *liveTab) onGrid() {
-	if !t.ready {
-		return
-	}
-	i := t.gridCB.CurrentIndex()
-	if i < 0 {
-		return
-	}
-	t.setGrid(catalog.Grids[i])
-}
-
 func (t *liveTab) setGrid(n int) {
 	if n == t.grid {
 		return
@@ -185,6 +187,7 @@ func (t *liveTab) setGrid(n int) {
 	}
 	t.grid = n
 	t.zoomed = -1
+	t.markGrid()
 	t.layoutTiles()
 	t.applyAll()
 }
@@ -218,11 +221,6 @@ func (t *liveTab) onSource() {
 		}
 	}
 	t.cells = cells
-	for gi, g := range catalog.Grids {
-		if g == grid {
-			t.gridCB.SetCurrentIndex(gi)
-		}
-	}
 	t.setGrid(grid)
 	t.applyAll()
 }
@@ -249,9 +247,8 @@ func (t *liveTab) saveLayout() {
 }
 
 func (t *liveTab) onCamActivated() {
-	i := t.camTV.CurrentIndex()
-	if i >= 0 && i < len(t.cams) {
-		t.assign(t.sel, t.cams[i].cam.ID)
+	if c, ok := selectedCamera(t.tree); ok {
+		t.assign(t.sel, c.ID)
 	}
 }
 
@@ -304,6 +301,7 @@ func (t *liveTab) layoutTiles() {
 		vt.outer.SetBoundsPixels(r)
 		vt.title.SetBoundsPixels(walk.Rectangle{Width: r.Width, Height: 18})
 		vt.video.SetBoundsPixels(walk.Rectangle{Y: 18, Width: r.Width, Height: r.Height - 18})
+		vt.msg.SetBoundsPixels(walk.Rectangle{Y: (r.Height-18)/2 - 12, Width: r.Width, Height: 24})
 	}
 }
 
@@ -354,6 +352,11 @@ func (t *liveTab) applyTile(i int) {
 		vt.label = c.Label()
 	}
 	vt.title.SetText(fmt.Sprintf("%d  %s", i+1, vt.label))
+	if cam == "" {
+		vt.msg.SetText("اختر كاميرا من القائمة")
+	} else {
+		vt.msg.SetText("")
+	}
 	if !t.active {
 		return
 	}
@@ -422,4 +425,23 @@ func stateColor(s live.State) walk.Color {
 		return walk.RGB(255, 110, 110)
 	}
 	return walk.RGB(225, 228, 235)
+}
+
+// markGrid bolds the active layout button.
+func (t *liveTab) markGrid() {
+	if t.gridBar == nil {
+		return
+	}
+	bold, _ := walk.NewFont("Segoe UI", 10, walk.FontBold)
+	norm, _ := walk.NewFont("Segoe UI", 9, 0)
+	ch := t.gridBar.Children()
+	for i := 0; i < ch.Len(); i++ {
+		if b, ok := ch.At(i).(*walk.PushButton); ok {
+			if b.Text() == fmt.Sprint(t.grid) {
+				b.SetFont(bold)
+			} else if _, err := fmt.Sscan(b.Text(), new(int)); err == nil {
+				b.SetFont(norm)
+			}
+		}
+	}
 }
