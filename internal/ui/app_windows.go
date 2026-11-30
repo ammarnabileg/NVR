@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -33,11 +34,12 @@ type App struct {
 	mw   *walk.MainWindow
 	tabs *walk.TabWidget
 
-	dev      *devicesTab
-	lv       *liveTab
-	pb       *playbackTab
-	diagText *walk.TextEdit
-	stop     chan struct{}
+	dev        *devicesTab
+	lv         *liveTab
+	pb         *playbackTab
+	diagText   *walk.TextEdit
+	stop       chan struct{}
+	lastLogged string
 }
 
 // Resolve maps a camera id to its connector, config and channel.
@@ -113,6 +115,19 @@ func (a *App) Run() error {
 			"تعذّر تحميل libmpv-2.dll. يمكنك إدارة الأجهزة والقنوات، لكن العرض والمراجعة معطّلان.\r\n"+
 				"ضع libmpv-2.dll (x64) بجوار الملف التنفيذي ثم أعد التشغيل.\r\n\r\n"+a.MediaErr.Error(), walk.MsgBoxIconWarning)
 	}
+	// Without a modal box before Run, the first paint of the RTL layout was
+	// left blank in field test (content appeared only after a MsgBox). Force a
+	// full layout + repaint once the message loop starts.
+	a.mw.Starting().Attach(func() {
+		a.mw.Synchronize(func() {
+			b := a.mw.BoundsPixels()
+			b.Width++
+			a.mw.SetBoundsPixels(b)
+			b.Width--
+			a.mw.SetBoundsPixels(b)
+			win.RedrawWindow(a.mw.Handle(), nil, 0, win.RDW_INVALIDATE|win.RDW_ERASE|win.RDW_FRAME|win.RDW_ALLCHILDREN|win.RDW_UPDATENOW)
+		})
+	})
 	a.mw.Run()
 	return nil
 }
@@ -173,7 +188,13 @@ func (a *App) refreshDiag() {
 	if a.diagText.Text() != rep {
 		a.diagText.SetText(rep)
 	}
-	log.Print(rep)
+	// log only when the state changes (ignoring the timestamp line)
+	if i := strings.Index(rep, "\n"); i >= 0 {
+		if body := rep[i:]; body != a.lastLogged {
+			a.lastLogged = body
+			log.Print(rep)
+		}
+	}
 }
 
 func (a *App) errBox(title string, err error) {
