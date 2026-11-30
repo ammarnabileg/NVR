@@ -42,24 +42,6 @@ func (t *playbackTab) page() TabPage {
 		Title:  "المراجعة (Playback)",
 		Layout: HBox{MarginsZero: true},
 		Children: []Widget{
-			Composite{MaxSize: Size{Width: 300}, Layout: VBox{}, Children: []Widget{
-				Label{Text: "بحث عن كاميرا:"},
-				LineEdit{AssignTo: &t.search, OnTextChanged: t.refreshCams},
-				TableView{AssignTo: &t.camTV, MultiSelection: true, Columns: []TableViewColumn{
-					{Title: "الكاميرا", DataMember: "Label", Width: 150},
-					{Title: "الجهاز", DataMember: "Device", Width: 110},
-				}},
-				Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
-					PushButton{Text: "إضافة المحدد", OnClicked: t.add},
-					PushButton{Text: "مسح القائمة", OnClicked: func() { t.chosen = nil; t.showChosen() }},
-				}},
-				Label{AssignTo: &t.chosenL, Text: "لم تُختر كاميرات (حتى 8)"},
-				Label{Text: "التاريخ:"},
-				DateEdit{AssignTo: &t.date},
-				Label{Text: "الوقت (HH:MM أو HH:MM:SS):"},
-				LineEdit{AssignTo: &t.clock, Text: "10:15"},
-				PushButton{Text: "فتح المراجعة", OnClicked: t.open},
-			}},
 			Composite{Layout: VBox{MarginsZero: true}, Children: []Widget{
 				Composite{AssignTo: &t.host, Background: SolidColorBrush{Color: walk.RGB(20, 20, 20)}},
 				Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
@@ -85,6 +67,24 @@ func (t *playbackTab) page() TabPage {
 				}},
 				CustomWidget{AssignTo: &t.tl, MinSize: Size{Height: 8*22 + 24}, MaxSize: Size{Height: 8*22 + 24},
 					DoubleBuffering: true, Paint: t.paint},
+			}},
+			Composite{MaxSize: Size{Width: 300}, Layout: VBox{}, Children: []Widget{
+				Label{Text: "بحث عن كاميرا:"},
+				LineEdit{AssignTo: &t.search, OnTextChanged: t.refreshCams},
+				TableView{AssignTo: &t.camTV, MultiSelection: true, Columns: []TableViewColumn{
+					{Title: "الكاميرا", DataMember: "Label", Width: 150},
+					{Title: "الجهاز", DataMember: "Device", Width: 110},
+				}},
+				Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
+					PushButton{Text: "إضافة المحدد", OnClicked: t.add},
+					PushButton{Text: "مسح القائمة", OnClicked: func() { t.chosen = nil; t.showChosen() }},
+				}},
+				Label{AssignTo: &t.chosenL, Text: "لم تُختر كاميرات (حتى 8)"},
+				Label{Text: "التاريخ:"},
+				DateEdit{AssignTo: &t.date},
+				Label{Text: "الوقت (HH:MM أو HH:MM:SS):"},
+				LineEdit{AssignTo: &t.clock, Text: "10:15"},
+				PushButton{Text: "فتح المراجعة", OnClicked: t.open},
 			}},
 		},
 	}

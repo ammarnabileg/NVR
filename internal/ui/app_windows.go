@@ -8,7 +8,6 @@ package ui
 import (
 	"fmt"
 	"log"
-	"os"
 	"strings"
 	"syscall"
 	"time"
@@ -69,11 +68,13 @@ func (a *App) Run() error {
 	a.lv = &liveTab{app: a}
 	a.pb = &playbackTab{app: a}
 	err := MainWindow{
-		AssignTo:           &a.mw,
-		Title:              "عارض أجهزة NVR",
-		MinSize:            Size{Width: 1100, Height: 700},
-		Size:               Size{Width: 1400, Height: 900},
-		RightToLeftLayout:  true,
+		AssignTo: &a.mw,
+		Title:    "عارض أجهزة NVR",
+		MinSize:  Size{Width: 1100, Height: 700},
+		Size:     Size{Width: 1400, Height: 900},
+		// RightToLeftLayout (WS_EX_LAYOUTRTL) is NOT used: field test showed
+		// walk positions tab pages off-screen under mirroring (x=-1268).
+		// Text is RTL; panels are ordered right-to-left by hand.
 		RightToLeftReading: true,
 		Layout:             VBox{MarginsZero: true},
 		Children: []Widget{
@@ -97,9 +98,7 @@ func (a *App) Run() error {
 	if err != nil {
 		return err
 	}
-	if os.Getenv("NVR_NO_TABFIX") == "" { // A/B switch for the RTL tab-header workaround
-		fixTabHeader(a.tabs)
-	}
+
 	a.dev.init()
 	a.lv.init()
 	a.pb.init()

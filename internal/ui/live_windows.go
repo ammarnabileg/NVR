@@ -61,6 +61,7 @@ func (t *liveTab) page() TabPage {
 		Title:  "اللايف",
 		Layout: HBox{MarginsZero: true},
 		Children: []Widget{
+			Composite{AssignTo: &t.host, Background: SolidColorBrush{Color: walk.RGB(20, 20, 20)}},
 			Composite{MaxSize: Size{Width: 300}, Layout: VBox{}, Children: []Widget{
 				Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
 					Label{Text: "عدد المربعات:"},
@@ -77,7 +78,6 @@ func (t *liveTab) page() TabPage {
 					{Title: "الجهاز", DataMember: "Device", Width: 110},
 				}},
 			}},
-			Composite{AssignTo: &t.host, Background: SolidColorBrush{Color: walk.RGB(20, 20, 20)}},
 		},
 	}
 }

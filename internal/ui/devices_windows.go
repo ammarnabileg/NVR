@@ -56,6 +56,7 @@ func (t *devicesTab) page() TabPage {
 		Layout: VBox{},
 		Children: []Widget{
 			Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
+				HSpacer{},
 				PushButton{Text: "إضافة جهاز", OnClicked: func() { t.edit(nil) }},
 				PushButton{Text: "تعديل", OnClicked: func() {
 					if r := t.selDev(); r != nil {
@@ -65,7 +66,6 @@ func (t *devicesTab) page() TabPage {
 				PushButton{Text: "اختبار الاتصال", OnClicked: t.test},
 				PushButton{Text: "جلب / مزامنة القنوات", OnClicked: t.sync},
 				PushButton{Text: "حذف", OnClicked: t.del},
-				HSpacer{},
 			}},
 			TableView{AssignTo: &t.devTV, MaxSize: Size{Height: 220}, Columns: []TableViewColumn{
 				{Title: "الاسم", DataMember: "Name", Width: 180},
@@ -241,7 +241,7 @@ func (t *devicesTab) edit(existing *catalog.Device) {
 	var ok, cancel *walk.PushButton
 	_, err := Dialog{
 		AssignTo: &dlg, Title: "جهاز NVR", DefaultButton: &ok, CancelButton: &cancel,
-		RightToLeftLayout: true, RightToLeftReading: true, MinSize: Size{Width: 460},
+		RightToLeftReading: true, MinSize: Size{Width: 460},
 		Layout: Grid{Columns: 2},
 		Children: []Widget{
 			Label{Text: "اسم وصفي"}, LineEdit{AssignTo: &name, Text: d.Name},
@@ -286,7 +286,7 @@ func prompt(owner walk.Form, label, initial string) (string, bool) {
 	res := false
 	Dialog{
 		AssignTo: &dlg, Title: label, DefaultButton: &ok, CancelButton: &cancel,
-		RightToLeftLayout: true, RightToLeftReading: true, MinSize: Size{Width: 360},
+		RightToLeftReading: true, MinSize: Size{Width: 360},
 		Layout: VBox{},
 		Children: []Widget{
 			Label{Text: label},
