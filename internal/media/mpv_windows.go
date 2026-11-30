@@ -268,7 +268,17 @@ func (m *mpv) loop() {
 	h := m.h
 	defer close(m.done)
 	// The event loop owns mpv_terminate_destroy so it never races mpv_wait_event.
-	defer pTermDestroy.Call(h) // releases decoder, GPU context and sockets
+	// The handle is invalidated under the lock FIRST: mpv can also shut down
+	// on its own (e.g. its window was destroyed), and any later Stop/Load/Stats
+	// must then see h==0 instead of calling into freed memory (field crash
+	// 0xc0000005 in mpv_command from Stop during app shutdown).
+	defer func() {
+		m.mu.Lock()
+		m.h = 0
+		m.mu.Unlock()
+		m.emit(Event{Kind: EventEnded, Err: "player shut down"})
+		pTermDestroy.Call(h) // releases decoder, GPU context and sockets
+	}()
 	timeout := 1.0
 	for !m.closing.Load() {
 		p, _, _ := pWaitEvent.Call(h, uintptr(*(*uint64)(unsafe.Pointer(&timeout))))
@@ -278,7 +288,7 @@ func (m *mpv) loop() {
 		ev := (*mpvEvent)(cptr(p))
 		switch ev.ID {
 		case evShutdown:
-			return
+			return // deferred cleanup invalidates m.h before destroying
 		case evPlaybackRestart:
 			m.emit(Event{Kind: EventPlaying})
 		case evEndFile:
@@ -312,12 +322,14 @@ func (m *mpv) Close() error {
 	m.mu.Lock()
 	h := m.h
 	m.h = 0
-	m.mu.Unlock()
 	if h != 0 {
+		// wake the loop while still holding the lock: the loop's cleanup
+		// takes the same lock before destroying, so h is valid here.
 		m.closing.Store(true)
 		pWakeup.Call(h)
-		<-m.done
 	}
+	m.mu.Unlock()
+	<-m.done
 	return nil
 }
 
