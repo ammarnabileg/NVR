@@ -37,6 +37,9 @@ type offsetEntry struct {
 	at time.Time
 }
 
+// Debug, when set, receives protocol traces (never credentials).
+var Debug func(string)
+
 func New() *Provider { return &Provider{offsets: map[string]offsetEntry{}} }
 
 func init() { provider.Register(New()) }
@@ -247,15 +250,25 @@ func (p *Provider) SearchRecordings(ctx context.Context, cfg provider.DeviceConf
 	clk := p.clock(ctx, cfg, c)
 	sid := newUUID()
 	var segs []provider.Segment
+	meta := `<metadataList><metadataDescriptor>//recordType.meta.std-cgi.com</metadataDescriptor></metadataList>`
 	for pos := 0; ; {
 		body := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <CMSearchDescription><searchID>%s</searchID><trackList><trackID>%s</trackID></trackList>
 <timeSpanList><timeSpan><startTime>%s</startTime><endTime>%s</endTime></timeSpan></timeSpanList>
 <maxResults>%d</maxResults><searchResultPostion>%d</searchResultPostion>
-<metadataList><metadataDescriptor>//recordType.meta.std-cgi.com</metadataDescriptor></metadataList>
-</CMSearchDescription>`, sid, xmlEsc(track), clk.isapi(from), clk.isapi(to), searchPage, pos)
+%s
+</CMSearchDescription>`, sid, xmlEsc(track), clk.isapi(from), clk.isapi(to), searchPage, pos, meta)
+		if Debug != nil {
+			Debug("search request:\n" + body)
+		}
 		var res searchResultXML
 		if err := c.do(ctx, "POST", "/ISAPI/ContentMgmt/search", []byte(body), &res); err != nil {
+			// Some firmwares stall or reject the recordType metadata filter:
+			// retry once without it before giving up.
+			if meta != "" && ctx.Err() == nil && pos == 0 {
+				meta = ""
+				continue
+			}
 			return nil, err
 		}
 		for _, it := range res.Items {

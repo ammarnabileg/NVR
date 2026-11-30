@@ -74,6 +74,7 @@ type Options struct {
 	SeekDebounce   time.Duration    // default 200ms
 	DriftTolerance time.Duration    // default 2s; beyond this a lane is re-seeked
 	OpenTimeout    time.Duration    // default 15s
+	SearchTimeout  time.Duration    // default 60s (NVR search can be slow)
 	OnChange       func()
 }
 
@@ -127,6 +128,9 @@ func New(r live.Resolver, d *diag.Registry, opt Options) *Coordinator {
 	if opt.OpenTimeout <= 0 {
 		opt.OpenTimeout = 15 * time.Second
 	}
+	if opt.SearchTimeout <= 0 {
+		opt.SearchTimeout = 60 * time.Second
+	}
 	if opt.OnChange == nil {
 		opt.OnChange = func() {}
 	}
@@ -160,7 +164,7 @@ func (c *Coordinator) Load(specs []LaneSpec, from, to time.Time) error {
 			tg, err := c.resolve(l.spec.CameraID)
 			var segs []provider.Segment
 			if err == nil {
-				sctx, cancel := context.WithTimeout(ctx, c.opt.OpenTimeout)
+				sctx, cancel := context.WithTimeout(ctx, c.opt.SearchTimeout)
 				segs, err = tg.Provider.SearchRecordings(sctx, tg.Config, tg.Channel, from, to)
 				cancel()
 			}

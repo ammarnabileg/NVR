@@ -59,7 +59,7 @@ func newClient(cfg provider.DeviceConfig) *client {
 	return &client{
 		base: fmt.Sprintf("%s://%s", scheme, net.JoinHostPort(cfg.Host, fmt.Sprint(port))),
 		http: &http.Client{
-			Timeout:   20 * time.Second,
+			Timeout:   90 * time.Second, // NVR record search on many HDDs can be slow; callers set tighter ctx deadlines
 			Transport: &digest.Transport{Username: cfg.Username, Password: cfg.Password, Transport: base},
 		},
 	}

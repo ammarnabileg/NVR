@@ -17,6 +17,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/term"
+
 	"github.com/ammarnabileg/nvr/internal/provider"
 	"github.com/ammarnabileg/nvr/internal/provider/hikvision"
 )
@@ -30,6 +32,8 @@ func main() {
 	offset := flag.Int("offset", 0, "manual device UTC offset in minutes (used if -auto=false)")
 	auto := flag.Bool("auto", true, "detect device UTC offset from /ISAPI/System/time")
 	wireUTC := flag.Bool("wire-utc", false, "device timestamps are real UTC")
+	verbose := flag.Bool("v", false, "print ISAPI request bodies (no credentials)")
+	timeout := flag.Duration("timeout", 120*time.Second, "overall timeout")
 	chKey := flag.String("channel", "ip:1", "channel key from 'channels'")
 	flag.Parse()
 	if *host == "" || *user == "" || flag.NArg() == 0 {
@@ -38,15 +42,23 @@ func main() {
 	}
 	pw := os.Getenv("NVR_PASSWORD")
 	if pw == "" {
-		fmt.Fprint(os.Stderr, "password: ")
-		pw, _ = bufio.NewReader(os.Stdin).ReadString('\n')
-		pw = strings.TrimRight(pw, "\r\n")
+		fmt.Fprint(os.Stderr, "password (hidden): ")
+		if b, err := term.ReadPassword(int(os.Stdin.Fd())); err == nil {
+			pw = string(b)
+			fmt.Fprintln(os.Stderr)
+		} else { // not a terminal (piped input)
+			pw, _ = bufio.NewReader(os.Stdin).ReadString('\n')
+			pw = strings.TrimRight(pw, "\r\n")
+		}
+	}
+	if *verbose {
+		hikvision.Debug = func(s string) { fmt.Fprintln(os.Stderr, s) }
 	}
 	cfg := provider.DeviceConfig{ID: *host, Vendor: "hikvision", Host: *host, HTTPPort: *httpPort, RTSPPort: *rtspPort,
 		HTTPS: *https, Username: *user, Password: pw,
 		Clock: provider.ClockConfig{AutoOffset: *auto, FixedOffset: time.Duration(*offset) * time.Minute, WireIsUTC: *wireUTC}}
 	p := hikvision.New()
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
 	defer cancel()
 
 	sub := flag.NewFlagSet(flag.Arg(0), flag.ExitOnError)
