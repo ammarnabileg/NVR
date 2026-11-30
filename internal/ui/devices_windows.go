@@ -47,6 +47,7 @@ type devicesTab struct {
 	search *walk.LineEdit
 	devs   []*devRow
 	cams   []*camRow
+	ready  bool
 }
 
 func (t *devicesTab) page() TabPage {
@@ -90,7 +91,7 @@ func (t *devicesTab) page() TabPage {
 	}
 }
 
-func (t *devicesTab) init() { t.refresh() }
+func (t *devicesTab) init() { t.ready = true; t.refresh() }
 
 func (t *devicesTab) refresh() {
 	ds, err := t.app.Cat.Devices()
@@ -108,6 +109,9 @@ func (t *devicesTab) refresh() {
 }
 
 func (t *devicesTab) refreshCams() {
+	if !t.ready {
+		return
+	}
 	cs, err := t.app.Cat.Search(t.search.Text(), 2000)
 	if err != nil {
 		return

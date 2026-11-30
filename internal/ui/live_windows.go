@@ -49,6 +49,7 @@ type liveTab struct {
 	zoomed  int
 	active  bool
 	sources []source
+	ready   bool // set after init; walk fires change events during Create
 }
 
 func (t *liveTab) page() TabPage {
@@ -103,6 +104,7 @@ func (t *liveTab) init() {
 		t.tiles[i] = vt
 	}
 	t.host.SizeChanged().Attach(t.layoutTiles)
+	t.ready = true
 	t.reloadSources()
 	t.refreshCams()
 	t.layoutTiles()
@@ -132,6 +134,9 @@ func (t *liveTab) showStatus(s live.TileStatus) {
 }
 
 func (t *liveTab) refreshCams() {
+	if !t.ready {
+		return
+	}
 	cs, err := t.app.Cat.Search(t.search.Text(), 500)
 	if err == nil {
 		t.cams = camRows(cs)
@@ -159,6 +164,9 @@ func (t *liveTab) reloadSources() {
 }
 
 func (t *liveTab) onGrid() {
+	if !t.ready {
+		return
+	}
 	i := t.gridCB.CurrentIndex()
 	if i < 0 {
 		return
@@ -180,6 +188,9 @@ func (t *liveTab) setGrid(n int) {
 }
 
 func (t *liveTab) onSource() {
+	if !t.ready {
+		return
+	}
 	i := t.srcCB.CurrentIndex()
 	if i <= 0 || i >= len(t.sources) {
 		return
@@ -269,6 +280,9 @@ func (t *liveTab) toggleZoom(i int) {
 }
 
 func (t *liveTab) layoutTiles() {
+	if !t.ready {
+		return
+	}
 	b := t.host.ClientBoundsPixels()
 	cols := int(math.Sqrt(float64(t.grid)))
 	if cols < 1 {

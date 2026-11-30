@@ -34,6 +34,7 @@ type playbackTab struct {
 	day      time.Time // local midnight of the reviewed day
 	labels   []string
 	dragging bool
+	ready    bool
 }
 
 func (t *playbackTab) page() TabPage {
@@ -74,7 +75,11 @@ func (t *playbackTab) page() TabPage {
 					}},
 					Label{Text: "نطاق الخط الزمني:"},
 					ComboBox{AssignTo: &t.spanCB, Model: []string{"24 ساعة", "6 ساعات", "ساعة", "15 دقيقة"}, CurrentIndex: 1,
-						OnCurrentIndexChanged: func() { t.tl.Invalidate() }},
+						OnCurrentIndexChanged: func() {
+							if t.ready {
+								t.tl.Invalidate()
+							}
+						}},
 					Label{AssignTo: &t.cursorL, Font: Font{PointSize: 12, Bold: true}},
 					HSpacer{},
 				}},
@@ -113,10 +118,14 @@ func (t *playbackTab) init() {
 		}
 	})
 	t.tl.MouseUp().Attach(func(x, y int, b walk.MouseButton) { t.dragging = false })
+	t.ready = true
 	t.refreshCams()
 }
 
 func (t *playbackTab) refreshCams() {
+	if !t.ready {
+		return
+	}
 	cs, err := t.app.Cat.Search(t.search.Text(), 500)
 	if err == nil {
 		t.cams = camRows(cs)
@@ -337,7 +346,7 @@ func minT(a, b time.Time) time.Time {
 }
 
 func (t *playbackTab) tick() {
-	if t.coord == nil {
+	if !t.ready || t.coord == nil {
 		return
 	}
 	t.coord.Tick()
