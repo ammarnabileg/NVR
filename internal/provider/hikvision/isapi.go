@@ -99,6 +99,15 @@ type isapiStatus struct {
 	SubStatusCode string `xml:"subStatusCode"`
 }
 
+// raw performs a request and returns the body bytes (classified errors).
+func (c *client) raw(ctx context.Context, method, path string, body []byte) ([]byte, error) {
+	var out rawBody
+	err := c.do(ctx, method, path, body, &out)
+	return out.b, err
+}
+
+type rawBody struct{ b []byte }
+
 func (c *client) do(ctx context.Context, method, path string, body []byte, out any) error {
 	var r io.Reader
 	if body != nil {
@@ -128,6 +137,10 @@ func (c *client) do(ctx context.Context, method, path string, body []byte, out a
 		return classify(resp.StatusCode, data, method+" "+path)
 	}
 	if out == nil {
+		return nil
+	}
+	if rb, ok := out.(*rawBody); ok {
+		rb.b = data
 		return nil
 	}
 	if err := xml.Unmarshal(data, out); err != nil {

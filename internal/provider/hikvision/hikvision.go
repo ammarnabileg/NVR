@@ -24,6 +24,13 @@ const (
 	RefSubStream    = "rtsp.sub"           // streaming id, e.g. 102
 	RefTrack        = "isapi.track"        // record track id, e.g. 101
 	RefStreamSource = "streamSource"       // "device" or "derived"
+	// camera details reported by the NVR (sourceInputPortDescriptor)
+	RefCamIP       = "cam.ip"
+	RefCamPort     = "cam.port"
+	RefCamProtocol = "cam.protocol"
+	RefCamModel    = "cam.model"
+	RefCamSerial   = "cam.serial"
+	RefCamFirmware = "cam.firmware"
 )
 
 type Provider struct {
@@ -115,8 +122,18 @@ func (p *Provider) clock(ctx context.Context, cfg provider.DeviceConfig, c *clie
 
 type inputProxyListXML struct {
 	Channels []struct {
-		ID   string `xml:"id"`
-		Name string `xml:"name"`
+		ID     string `xml:"id"`
+		Name   string `xml:"name"`
+		Source struct {
+			Protocol string `xml:"proxyProtocol"`
+			IP       string `xml:"ipAddress"`
+			Host     string `xml:"hostName"`
+			Port     string `xml:"managePortNo"`
+			SrcInput string `xml:"srcInputPort"`
+			Model    string `xml:"model"`
+			Serial   string `xml:"serialNumber"`
+			Firmware string `xml:"firmwareVersion"`
+		} `xml:"sourceInputPortDescriptor"`
 	} `xml:"InputProxyChannel"`
 }
 
@@ -178,6 +195,19 @@ func (p *Provider) Channels(ctx context.Context, cfg provider.DeviceConfig) ([]p
 			continue
 		}
 		refs := map[string]string{RefInputProxy: ch.ID}
+		// Camera details as the NVR knows them (fields vary by firmware;
+		// empty ones are simply omitted). Never the camera's password.
+		src := ch.Source
+		ip := src.IP
+		if ip == "" {
+			ip = src.Host
+		}
+		for k, v := range map[string]string{RefCamIP: ip, RefCamPort: src.Port, RefCamProtocol: src.Protocol,
+			RefCamModel: src.Model, RefCamSerial: src.Serial, RefCamFirmware: src.Firmware} {
+			if v = strings.TrimSpace(v); v != "" {
+				refs[k] = v
+			}
+		}
 		if ids := streams[ch.ID]; len(ids) > 0 {
 			sort.Ints(ids)
 			refs[RefMainStream] = strconv.Itoa(ids[0])

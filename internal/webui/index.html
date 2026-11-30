@@ -192,10 +192,13 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
     <div class="row">
       <input type="search" id="dq" data-ph="dev.searchPh" style="width:280px">
       <span class="grow"></span>
+      <button id="bRecCheck" data-i="dev.recCheck"></button>
+      <button id="bRecStart" data-i="dev.recStart"></button>
+      <button id="bRecStop" data-i="dev.recStop"></button>
       <button id="bRename" data-i="dev.rename"></button>
       <button id="bGroupSel" data-i="dev.group"></button>
     </div>
-    <div class="scroll grow"><table><thead><tr><th style="width:30px"></th><th data-i="col.camera"></th><th data-i="col.channel"></th><th data-i="col.status"></th></tr></thead><tbody id="dcams"></tbody></table></div>
+    <div class="scroll grow"><table><thead><tr><th style="width:30px"></th><th data-i="col.camera"></th><th data-i="col.nvrName"></th><th data-i="col.channel"></th><th data-i="col.ip"></th><th data-i="col.status"></th><th data-i="col.rec"></th></tr></thead><tbody id="dcams"></tbody></table></div>
   </main>
 </section>
 
@@ -256,6 +259,12 @@ const I18N = {
     'dev.fOffset': 'فرق التوقيت اليدوي (دقائق، 180 = الكويت)', 'dev.fAuto': 'اكتشاف فرق التوقيت من الجهاز', 'dev.fUtc': 'الجهاز يرسل UTC فعليًا',
     'dev.saved': 'تم الحفظ. الخطوة التالية: اختبار الاتصال ثم جلب القنوات',
     'cam.ok': 'متاحة', 'cam.off': 'غير متصلة', 'cam.gone': 'غير متاحة (اختفت من الجهاز)', 'tree.empty': 'لا توجد كاميرات. أضف جهازًا من شاشة الأجهزة.',
+    'col.nvrName': 'الاسم على الجهاز', 'col.ip': 'IP الكاميرا', 'col.rec': 'التسجيل',
+    'rec.recording': '● يسجّل الآن', 'rec.idle': 'آخر تسجيل {0}', 'rec.none': 'لا تسجيل آخر 30 دقيقة', 'rec.unknown': 'غير معروف', 'rec.checking': 'جارٍ الفحص…',
+    'dev.recCheck': 'فحص التسجيل', 'dev.recStart': 'بدء تسجيل يدوي', 'dev.recStop': 'إيقاف التسجيل اليدوي',
+    'dev.recNote': 'تجريبي: لم يُختبر بعد على جهازك. يتطلب حساب الجهاز صلاحية إعدادات. التسجيل اليدوي لا يغني عن جدول التسجيل، وقد يتوقف عند إعادة تشغيل الجهاز. أنشئ جداول التسجيل من واجهة الجهاز.',
+    'dev.recStarted': 'أُرسل أمر بدء التسجيل — افحص الحالة بعد دقيقة', 'dev.recStopped': 'أُرسل أمر إيقاف التسجيل اليدوي',
+    'dev.renameLocal': 'اسم العرض في البرنامج فقط', 'dev.renameNvr': 'تغيير الاسم على الجهاز نفسه (يحتاج صلاحية إعدادات على الجهاز)', 'dev.renamedNvr': 'تم تغيير الاسم على الجهاز',
     'col.camera': 'الكاميرا', 'col.channel': 'القناة', 'col.status': 'الحالة', 'col.time': 'الوقت', 'col.user': 'المستخدم', 'col.action': 'الإجراء', 'col.detail': 'التفاصيل',
     'users.add': '+ مستخدم جديد', 'users.list': 'المستخدمون', 'users.roles': 'مسؤول: كل شيء · مشغّل: لايف ومراجعة وتوزيعات · مشاهد: لايف فقط',
     'users.new': 'مستخدم جديد', 'users.edit': 'تعديل {0}', 'users.role': 'الدور', 'users.disabled': 'الحساب معطّل', 'users.resetPass': 'كلمة مرور جديدة (فارغة = بدون تغيير)',
@@ -296,6 +305,12 @@ const I18N = {
     'dev.fOffset': 'Manual clock offset (minutes, 180 = Kuwait)', 'dev.fAuto': 'Detect clock offset from device', 'dev.fUtc': 'Device sends real UTC',
     'dev.saved': 'Saved. Next: test connection, then fetch channels',
     'cam.ok': 'available', 'cam.off': 'offline', 'cam.gone': 'unavailable (gone from device)', 'tree.empty': 'No cameras. Add a device in Devices.',
+    'col.nvrName': 'Name on NVR', 'col.ip': 'Camera IP', 'col.rec': 'Recording',
+    'rec.recording': '● Recording now', 'rec.idle': 'Last recorded {0}', 'rec.none': 'Nothing in last 30 min', 'rec.unknown': 'Unknown', 'rec.checking': 'Checking…',
+    'dev.recCheck': 'Check recording', 'dev.recStart': 'Start manual recording', 'dev.recStop': 'Stop manual recording',
+    'dev.recNote': 'Experimental: not yet tested on your device. Needs a device account with configuration rights. Manual recording does not replace a schedule and may stop when the NVR restarts. Create recording schedules in the NVR’s own interface.',
+    'dev.recStarted': 'Start command sent — check the status in a minute', 'dev.recStopped': 'Manual recording stop command sent',
+    'dev.renameLocal': 'Display name in this app only', 'dev.renameNvr': 'Rename on the NVR itself (needs configuration rights on the device)', 'dev.renamedNvr': 'Renamed on the NVR',
     'col.camera': 'Camera', 'col.channel': 'Channel', 'col.status': 'Status', 'col.time': 'Time', 'col.user': 'User', 'col.action': 'Action', 'col.detail': 'Detail',
     'users.add': '+ New user', 'users.list': 'Users', 'users.roles': 'Admin: everything · Operator: live, playback, layouts · Viewer: live only',
     'users.new': 'New user', 'users.edit': 'Edit {0}', 'users.role': 'Role', 'users.disabled': 'Account disabled', 'users.resetPass': 'New password (empty = unchanged)',
@@ -595,7 +610,29 @@ window.addEventListener('mouseup', () => pb.drag = false);
 function pbLeave() { if (!pb.open) return; pb.open = false; clearInterval(pb.timer); api('pb.leave').catch(() => {}); pb.state = null; $('#pgrid').textContent = ''; drawTL(); }
 
 // ---------- DEVICES ----------
-const dv = {list: [], sel: null, cams: [], q: '', cur: null};
+const dv = {list: [], sel: null, cams: [], q: '', cur: null, rec: {}};
+function paintRec(td, r) {
+  if (!r) { td.textContent = ''; return; }
+  if (r === 'checking') { td.textContent = t('rec.checking'); td.style.color = 'var(--dim)'; return; }
+  td.textContent = r.state === 'recording' ? t('rec.recording') : r.state === 'idle' ? t('rec.idle', hms(new Date(r.lastEnd)).slice(0, 5)) : r.state === 'none' ? t('rec.none') : t('rec.unknown');
+  td.style.color = r.state === 'recording' ? 'var(--ok)' : r.state === 'none' ? 'var(--bad)' : r.state === 'idle' ? 'var(--warn)' : 'var(--dim)';
+  td.title = r.err || '';
+}
+async function recCheck() {
+  if (!dv.sel) return; const id = dv.sel.id;
+  dv.cams.forEach(c => dv.rec[c.ID] = 'checking'); document.querySelectorAll('#dcams [data-rec]').forEach(td => paintRec(td, 'checking'));
+  try { const r = await api('recStatus', {id}); Object.assign(dv.rec, r); } catch (e) { fail(e); dv.cams.forEach(c => delete dv.rec[c.ID]); }
+  document.querySelectorAll('#dcams [data-rec]').forEach(td => paintRec(td, dv.rec[td.dataset.rec]));
+}
+$('#bRecCheck').onclick = recCheck;
+async function manualRec(on) {
+  if (!dv.cur) return toast(t('dev.pickCam'), true);
+  const ok = await modal(t(on ? 'dev.recStart' : 'dev.recStop') + ' — ' + dv.cur.Label, el('div', 'sec', t('dev.recNote')), [[t(on ? 'dev.recStart' : 'dev.recStop'), true, true], [t('cancel'), false]]);
+  if (!ok) return;
+  try { await api('manualRecord', {id: dv.cur.ID, on}); toast(t(on ? 'dev.recStarted' : 'dev.recStopped')); } catch (e) { fail(e); }
+}
+$('#bRecStart').onclick = () => manualRec(true);
+$('#bRecStop').onclick = () => manualRec(false);
 async function devLoad() {
   try { dv.list = await api('devices'); } catch (e) { return fail(e); }
   const box = $('#dlist'); box.textContent = '';
@@ -605,7 +642,7 @@ async function devLoad() {
     const it = el('div', 'it'); const l = el('div'); l.append(el('div', null, d.name), el('small', null, d.host + (d.model ? ' · ' + d.model : '')));
     it.append(l, el('span', 'dot ' + (d.lastError ? 'bad' : d.lastSync ? 'ok' : '')));
     if (dv.sel && dv.sel.id === d.id) it.style.background = 'var(--accentBg)';
-    it.onclick = () => { dv.sel = d; devLoad(); };
+    it.onclick = () => { if (!dv.sel || dv.sel.id !== d.id) dv.rec = {}; dv.sel = d; devLoad(); };
     box.appendChild(it);
   }
   devHead(); devCams();
@@ -632,13 +669,25 @@ async function devCams() {
   for (const c of dv.cams) {
     const tr = el('tr'); const cb = el('input'); cb.type = 'checkbox'; cb.dataset.id = c.ID; cb.onclick = e => e.stopPropagation();
     const td0 = el('td'); td0.appendChild(cb);
-    tr.append(td0, el('td', null, c.Label), el('td', null, c.Channel), el('td', null, !c.Available ? t('cam.gone') : c.Online ? t('cam.ok') : t('cam.off')));
+    const ip = el('td'); ip.style.direction = 'ltr'; ip.textContent = c.IP ? c.IP + (c.Port ? ':' + c.Port : '') : '—'; ip.title = [c.Protocol, c.Model].filter(Boolean).join(' · ');
+    const rec = el('td'); rec.dataset.rec = c.ID; paintRec(rec, dv.rec[c.ID]);
+    tr.append(td0, el('td', null, c.Label), el('td', 'sec', c.DevName || ''), el('td', null, c.Channel), ip, el('td', null, !c.Available ? t('cam.gone') : c.Online ? t('cam.ok') : t('cam.off')), rec);
     tr.onclick = () => { tb.querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); tr.classList.add('sel'); dv.cur = c; };
     tb.appendChild(tr);
   }
 }
 $('#dq').oninput = () => { dv.q = $('#dq').value; debounce(devCams); };
-$('#bRename').onclick = async () => { if (!dv.cur) return toast(t('dev.pickCam'), true); const n = await promptText(t('dev.renameQ'), dv.cur.Label); if (n === null) return; try { await api('renameCamera', {id: dv.cur.ID, name: n}); devCams(); } catch (e) { fail(e); } };
+$('#bRename').onclick = async () => {
+  if (!dv.cur) return toast(t('dev.pickCam'), true);
+  const f = col(); f.append(field(t('dev.renameQ'), 'name', 'text', dv.cur.Label), field(t('dev.renameNvr'), 'nvr', 'checkbox', false));
+  const v = await modal(dv.cur.DevName || dv.cur.Label, f, [[t('save'), () => collect(f), true], [t('cancel'), null]]);
+  if (!v) return;
+  try {
+    if (v.nvr) { await api('renameOnDevice', {id: dv.cur.ID, name: v.name}); await api('renameCamera', {id: dv.cur.ID, name: ''}); toast(t('dev.renamedNvr')); }
+    else await api('renameCamera', {id: dv.cur.ID, name: v.name});
+    devCams();
+  } catch (e) { fail(e); }
+};
 $('#bGroupSel').onclick = async () => { const ids = [...document.querySelectorAll('#dcams input:checked')].map(x => x.dataset.id); if (!ids.length) return toast(t('dev.checkCams'), true); const n = await promptText(t('live.groupName')); if (!n) return; try { await api('saveGroup', {Name: n, Ids: ids}); toast(t('dev.groupOk', ids.length)); } catch (e) { fail(e); } };
 $('#bAddDev').onclick = () => devForm(null);
 async function devForm(d) {

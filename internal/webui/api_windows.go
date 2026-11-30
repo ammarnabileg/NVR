@@ -134,8 +134,9 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 			return nil, err
 		}
 		type cam struct {
-			ID, Label, Channel string
-			Online, Available  bool
+			ID, Label, Channel, DevName string
+			IP, Port, Protocol, Model   string
+			Online, Available           bool
 		}
 		type dev struct {
 			ID, Name string
@@ -150,9 +151,19 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 				idx[c.DeviceID] = d
 				out = append(out, d)
 			}
-			d.Cams = append(d.Cams, cam{c.ID, c.Label(), c.ChannelKey, c.Online, c.Available})
+			d.Cams = append(d.Cams, cam{ID: c.ID, Label: c.Label(), Channel: c.ChannelKey, DevName: c.NameFromDev,
+				IP: c.Refs["cam.ip"], Port: c.Refs["cam.port"], Protocol: c.Refs["cam.protocol"], Model: c.Refs["cam.model"],
+				Online: c.Online, Available: c.Available})
 		}
 		return out, nil
+	case "recStatus":
+		return a.recStatus(str("id"))
+	case "renameOnDevice":
+		return nil, a.renameOnDevice(str("id"), str("name"))
+	case "manualRecord":
+		var on bool
+		_ = json.Unmarshal(args["on"], &on)
+		return nil, a.manualRecord(str("id"), on)
 	case "renameCamera":
 		return nil, a.Cat.SetDisplayName(str("id"), str("name"))
 	case "groups":

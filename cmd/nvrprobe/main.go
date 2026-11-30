@@ -90,8 +90,9 @@ func main() {
 		check(err)
 		fmt.Printf("complete=%v count=%d\n", complete, len(chs))
 		for _, c := range chs {
-			fmt.Printf("%-8s online=%-5v main=%-5s sub=%-5s track=%-5s source=%-7s name=%s\n", c.Key, c.Online,
-				c.Refs[hikvision.RefMainStream], c.Refs[hikvision.RefSubStream], c.Refs[hikvision.RefTrack], c.Refs[hikvision.RefStreamSource], c.Name)
+			fmt.Printf("%-8s online=%-5v main=%-5s sub=%-5s track=%-5s source=%-7s ip=%-15s name=%s\n", c.Key, c.Online,
+				c.Refs[hikvision.RefMainStream], c.Refs[hikvision.RefSubStream], c.Refs[hikvision.RefTrack], c.Refs[hikvision.RefStreamSource],
+				c.Refs[hikvision.RefCamIP], c.Name)
 		}
 	case "search":
 		f, t := parseLocal(*from), parseLocal(*to)
@@ -101,6 +102,9 @@ func main() {
 		for _, s := range segs {
 			fmt.Printf("  %s -> %s  (%s)\n", s.Start.Local().Format("2006-01-02 15:04:05"), s.End.Local().Format("2006-01-02 15:04:05"), s.End.Sub(s.Start).Round(time.Second))
 		}
+	case "rec":
+		st := p.RecordingStatus(ctx, cfg, findCh(), time.Now())
+		fmt.Printf("state=%s lastEnd=%s err=%v\n", st.State, st.LastEnd.Local().Format("15:04:05"), st.Err)
 	case "urls":
 		ch := findCh()
 		l, err := p.OpenLive(ctx, cfg, ch, provider.SubStream)

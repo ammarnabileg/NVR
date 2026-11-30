@@ -142,6 +142,35 @@ type PlaybackProvider interface {
 	OpenPlayback(ctx context.Context, cfg DeviceConfig, ch Channel, at time.Time) (PlaybackSession, error)
 }
 
+// ---- optional management capabilities (checked with type assertions) ----
+
+type RecState string
+
+const (
+	RecActive  RecState = "recording" // newest segment reaches (almost) now
+	RecIdle    RecState = "idle"      // recorded in the window, not now
+	RecNone    RecState = "none"      // nothing recorded in the window
+	RecUnknown RecState = "unknown"   // could not be determined
+)
+
+type RecStatus struct {
+	State   RecState
+	LastEnd time.Time
+	Err     error
+}
+
+// RecordingReporter tells whether the NVR is currently recording a channel.
+type RecordingReporter interface {
+	RecordingStatus(ctx context.Context, cfg DeviceConfig, ch Channel, now time.Time) RecStatus
+}
+
+// ChannelManager changes settings on the NVR itself (needs a device account
+// with configuration rights).
+type ChannelManager interface {
+	RenameChannel(ctx context.Context, cfg DeviceConfig, ch Channel, name string) error
+	ManualRecord(ctx context.Context, cfg DeviceConfig, ch Channel, start bool) error
+}
+
 // Provider is the full connector.
 type Provider interface {
 	Vendor() string

@@ -56,6 +56,7 @@ var methodPerm = map[string]auth.Perm{
 	"devices": auth.PermDevices, "saveDevice": auth.PermDevices, "deleteDevice": auth.PermDevices,
 	"testDevice": auth.PermDevices, "syncDevice": auth.PermDevices, "resetPin": auth.PermDevices,
 	"diag": auth.PermDiag, "exportDiag": auth.PermDiag,
+	"recStatus": auth.PermDevices, "renameOnDevice": auth.PermDevices, "manualRecord": auth.PermDevices,
 }
 
 var publicMethods = map[string]bool{"session": true, "setup": true, "login": true}
@@ -266,6 +267,17 @@ func (a *App) auditAction(u *auth.User, method string, raw json.RawMessage) {
 		if changed {
 			_ = a.Auth.Audit(u.Username, "live.view", camNames(ids))
 		}
+	case "renameOnDevice", "manualRecord":
+		var in map[string]any
+		_ = json.Unmarshal(raw, &in)
+		detail := ""
+		if id, _ := in["id"].(string); id != "" {
+			if c, err := a.Cat.Camera(id); err == nil {
+				detail = c.DeviceName + "/" + c.ChannelKey + " "
+			}
+		}
+		b, _ := json.Marshal(in)
+		_ = a.Auth.Audit(u.Username, "nvr."+method, detail+string(b))
 	case "saveDevice", "deleteDevice", "syncDevice", "resetPin":
 		var in map[string]any
 		_ = json.Unmarshal(raw, &in)
