@@ -614,7 +614,7 @@ const dv = {list: [], sel: null, cams: [], q: '', cur: null, rec: {}};
 function paintRec(td, r) {
   if (!r) { td.textContent = ''; return; }
   if (r === 'checking') { td.textContent = t('rec.checking'); td.style.color = 'var(--dim)'; return; }
-  td.textContent = r.state === 'recording' ? t('rec.recording') : r.state === 'idle' ? t('rec.idle', hms(new Date(r.lastEnd)).slice(0, 5)) : r.state === 'none' ? t('rec.none') : t('rec.unknown');
+  td.textContent = r.state === 'recording' ? t('rec.recording') : r.state === 'idle' ? t('rec.idle', hms(new Date(r.lastEnd)).slice(0, 5)) : r.state === 'none' ? t('rec.none') : t('rec.unknown') + (r.err ? ' — ' + r.err.split(' (')[0] : '');
   td.style.color = r.state === 'recording' ? 'var(--ok)' : r.state === 'none' ? 'var(--bad)' : r.state === 'idle' ? 'var(--warn)' : 'var(--dim)';
   td.title = r.err || '';
 }

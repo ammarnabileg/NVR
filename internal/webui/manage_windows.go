@@ -35,12 +35,16 @@ func (a *App) recStatus(deviceID string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	// Field: with 4 parallel searches and one 3-minute deadline for all 56
+	// cameras, part of them ended "unknown". NVR record search is slow and
+	// the NVR limits concurrent searches, so: 2 at a time, each with its own
+	// deadline, and one retry.
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
 	out := map[string]any{}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, 4)
+	sem := make(chan struct{}, 2)
 	now := time.Now()
 	for _, c := range cams {
 		if c.DeviceID != d.ID || !c.Available {
@@ -52,13 +56,23 @@ func (a *App) recStatus(deviceID string) (map[string]any, error) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			st := rr.RecordingStatus(ctx, cfg, c.Channel(), now)
+			var st provider.RecStatus
+			for attempt := 0; attempt < 2; attempt++ {
+				one, cancel1 := context.WithTimeout(ctx, 45*time.Second)
+				st = rr.RecordingStatus(one, cfg, c.Channel(), now)
+				cancel1()
+				if st.State != provider.RecUnknown || ctx.Err() != nil {
+					break
+				}
+				logf("recStatus %s/%s attempt %d: %v", d.Name, c.ChannelKey, attempt+1, st.Err)
+			}
 			m := map[string]any{"state": string(st.State)}
 			if !st.LastEnd.IsZero() {
 				m["lastEnd"] = st.LastEnd.UnixMilli()
 			}
 			if st.Err != nil {
 				m["err"] = describe(st.Err)
+				m["kind"] = provider.KindOf(st.Err).String()
 			}
 			mu.Lock()
 			out[c.ID] = m
