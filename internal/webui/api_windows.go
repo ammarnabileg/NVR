@@ -156,6 +156,8 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 				Online: c.Online, Available: c.Available})
 		}
 		return out, nil
+	case "recDiag":
+		return a.recDiag(str("id"))
 	case "recStatus":
 		return a.recStatus(str("id"))
 	case "renameOnDevice":

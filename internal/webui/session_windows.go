@@ -56,7 +56,7 @@ var methodPerm = map[string]auth.Perm{
 	"devices": auth.PermDevices, "saveDevice": auth.PermDevices, "deleteDevice": auth.PermDevices,
 	"testDevice": auth.PermDevices, "syncDevice": auth.PermDevices, "resetPin": auth.PermDevices,
 	"diag": auth.PermDiag, "exportDiag": auth.PermDiag,
-	"recStatus": auth.PermDevices, "renameOnDevice": auth.PermDevices, "manualRecord": auth.PermDevices,
+	"recStatus": auth.PermDevices, "recDiag": auth.PermDevices, "renameOnDevice": auth.PermDevices, "manualRecord": auth.PermDevices,
 }
 
 var publicMethods = map[string]bool{"session": true, "setup": true, "login": true}

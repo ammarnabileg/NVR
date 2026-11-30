@@ -193,6 +193,7 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
       <input type="search" id="dq" data-ph="dev.searchPh" style="width:280px">
       <span class="grow"></span>
       <button id="bRecCheck" data-i="dev.recCheck"></button>
+      <button id="bRecDiag" class="primary" data-i="dev.recDiag"></button>
       <button id="bRecStart" data-i="dev.recStart"></button>
       <button id="bRecStop" data-i="dev.recStop"></button>
       <button id="bRename" data-i="dev.rename"></button>
@@ -261,6 +262,14 @@ const I18N = {
     'cam.ok': 'متاحة', 'cam.off': 'غير متصلة', 'cam.gone': 'غير متاحة (اختفت من الجهاز)', 'tree.empty': 'لا توجد كاميرات. أضف جهازًا من شاشة الأجهزة.',
     'col.nvrName': 'الاسم على الجهاز', 'col.ip': 'IP الكاميرا', 'col.rec': 'التسجيل',
     'rec.recording': '● يسجّل الآن', 'rec.idle': 'آخر تسجيل {0}', 'rec.none': 'لا تسجيل آخر 30 دقيقة', 'rec.unknown': 'غير معروف', 'rec.checking': 'جارٍ الفحص…',
+    'dev.recDiag': 'تشخيص التسجيل للكاميرا',
+    'diag.title': 'تشخيص التسجيل — {0}', 'diag.running': 'جارٍ قراءة إعدادات الجهاز…', 'diag.note': 'الفحوص 1–3 مكتوبة حسب وثائق ISAPI ولم تُطابَق بعد على Firmware جهازك؛ ردّ الجهاز الخام محفوظ في السجل للتحقق.',
+    'chk.camera.online': 'اتصال الكاميرا بالجهاز', 'chk.storage': 'الهاردات', 'chk.schedule': 'جدول التسجيل', 'chk.recent': 'ما سُجّل فعلًا (آخر 30 دقيقة)',
+    'st.ok': 'سليم', 'st.warn': 'تنبيه', 'st.fail': 'مشكلة', 'st.unknown': 'تعذّر الفحص',
+    'fix.camera.online': 'الكاميرا غير متصلة بالـNVR: افحص الكهرباء وكابل الشبكة/PoE وعنوان IP وكلمة مرور الكاميرا المسجلة في الـNVR.',
+    'fix.storage': 'مشكلة في الهارد: هارد غير مهيأ أو تالف أو ممتلئ مع إيقاف الكتابة فوق القديم. راجع Storage في الـNVR.',
+    'fix.schedule': 'جدول التسجيل معطّل أو غير موجود أو يسجّل على الحركة فقط. فعّله من Storage › Recording Schedule في الـNVR.',
+    'fix.recent': 'لم يُسجَّل شيء رغم ما سبق: إن كان التسجيل على الحركة فقد لا توجد حركة؛ وإلا افحص الهارد والجدول.',
     'dev.recCheck': 'فحص التسجيل', 'dev.recStart': 'بدء تسجيل يدوي', 'dev.recStop': 'إيقاف التسجيل اليدوي',
     'dev.recNote': 'تجريبي: لم يُختبر بعد على جهازك. يتطلب حساب الجهاز صلاحية إعدادات. التسجيل اليدوي لا يغني عن جدول التسجيل، وقد يتوقف عند إعادة تشغيل الجهاز. أنشئ جداول التسجيل من واجهة الجهاز.',
     'dev.recStarted': 'أُرسل أمر بدء التسجيل — افحص الحالة بعد دقيقة', 'dev.recStopped': 'أُرسل أمر إيقاف التسجيل اليدوي',
@@ -307,6 +316,14 @@ const I18N = {
     'cam.ok': 'available', 'cam.off': 'offline', 'cam.gone': 'unavailable (gone from device)', 'tree.empty': 'No cameras. Add a device in Devices.',
     'col.nvrName': 'Name on NVR', 'col.ip': 'Camera IP', 'col.rec': 'Recording',
     'rec.recording': '● Recording now', 'rec.idle': 'Last recorded {0}', 'rec.none': 'Nothing in last 30 min', 'rec.unknown': 'Unknown', 'rec.checking': 'Checking…',
+    'dev.recDiag': 'Diagnose camera recording',
+    'diag.title': 'Recording diagnosis — {0}', 'diag.running': 'Reading device settings…', 'diag.note': 'Checks 1–3 follow the ISAPI documentation and are not yet matched against your firmware; the device’s raw answer is saved in the log for verification.',
+    'chk.camera.online': 'Camera connected to NVR', 'chk.storage': 'Hard disks', 'chk.schedule': 'Recording schedule', 'chk.recent': 'Actually recorded (last 30 min)',
+    'st.ok': 'OK', 'st.warn': 'Warning', 'st.fail': 'Problem', 'st.unknown': 'Could not check',
+    'fix.camera.online': 'Camera not connected to the NVR: check power, network/PoE cable, IP address and the camera password stored in the NVR.',
+    'fix.storage': 'Disk problem: uninitialised, faulty, or full with overwrite disabled. Check Storage on the NVR.',
+    'fix.schedule': 'Recording schedule disabled, missing, or event-only. Enable it in Storage › Recording Schedule on the NVR.',
+    'fix.recent': 'Nothing recorded: if it records on motion there may be no motion; otherwise check disks and schedule.',
     'dev.recCheck': 'Check recording', 'dev.recStart': 'Start manual recording', 'dev.recStop': 'Stop manual recording',
     'dev.recNote': 'Experimental: not yet tested on your device. Needs a device account with configuration rights. Manual recording does not replace a schedule and may stop when the NVR restarts. Create recording schedules in the NVR’s own interface.',
     'dev.recStarted': 'Start command sent — check the status in a minute', 'dev.recStopped': 'Manual recording stop command sent',
@@ -625,6 +642,25 @@ async function recCheck() {
   document.querySelectorAll('#dcams [data-rec]').forEach(td => paintRec(td, dv.rec[td.dataset.rec]));
 }
 $('#bRecCheck').onclick = recCheck;
+$('#bRecDiag').onclick = async () => {
+  if (!dv.cur) return toast(t('dev.pickCam'), true);
+  const box = col(); box.append(el('div', 'sec', t('diag.running')));
+  const p = modal(t('diag.title', dv.cur.Label), box, [[t('ok'), null, true]]);
+  try {
+    const res = await api('recDiag', {id: dv.cur.ID}); box.textContent = '';
+    const color = {ok: 'var(--ok)', warn: 'var(--warn)', fail: 'var(--bad)', unknown: 'var(--dim)'};
+    res.forEach((c, i) => {
+      const r = el('div'); r.style.borderBottom = '1px solid var(--line)'; r.style.paddingBottom = '8px';
+      const h = el('div', null, (i + 1) + '. ' + t('chk.' + c.id) + ' — '); const s = el('b', null, t('st.' + c.status)); s.style.color = color[c.status]; h.append(s);
+      r.append(h);
+      if (c.status === 'fail' || c.status === 'warn') r.append(el('div', null, t('fix.' + c.id)));
+      if (c.detail) { const d = el('div', 'sec', c.detail); d.style.direction = 'ltr'; d.style.textAlign = 'start'; r.append(d); }
+      box.append(r);
+    });
+    box.append(el('div', 'sec', t('diag.note')));
+  } catch (e) { box.textContent = ''; box.append(el('div', 'err', e.error || String(e))); }
+  await p;
+};
 async function manualRec(on) {
   if (!dv.cur) return toast(t('dev.pickCam'), true);
   const ok = await modal(t(on ? 'dev.recStart' : 'dev.recStop') + ' — ' + dv.cur.Label, el('div', 'sec', t('dev.recNote')), [[t(on ? 'dev.recStart' : 'dev.recStop'), true, true], [t('cancel'), false]]);

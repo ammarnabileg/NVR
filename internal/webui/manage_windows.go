@@ -120,3 +120,23 @@ func (a *App) manualRecord(cameraID string, on bool) error {
 	defer cancel()
 	return m.ManualRecord(ctx, cfg, ch, on)
 }
+
+func (a *App) recDiag(cameraID string) ([]provider.DiagCheck, error) {
+	tg, err := a.Resolve(cameraID)
+	if err != nil {
+		return nil, err
+	}
+	dg, ok := tg.Provider.(provider.RecordingDiagnoser)
+	if !ok {
+		return nil, provider.Errorf(provider.KindNotSupported, errNoManage, "recording diagnosis")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	res := dg.DiagnoseRecording(ctx, tg.Config, tg.Channel)
+	for _, c := range res {
+		if c.Raw != "" {
+			logf("recDiag %s %s=%s raw:\n%s", cameraID, c.ID, c.Status, c.Raw)
+		}
+	}
+	return res, nil
+}

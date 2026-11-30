@@ -105,6 +105,13 @@ func main() {
 	case "rec":
 		st := p.RecordingStatus(ctx, cfg, findCh(), time.Now())
 		fmt.Printf("state=%s lastEnd=%s err=%v\n", st.State, st.LastEnd.Local().Format("15:04:05"), st.Err)
+	case "recdiag":
+		for _, c := range p.DiagnoseRecording(ctx, cfg, findCh()) {
+			fmt.Printf("[%s] %-14s %s\n", strings.ToUpper(string(c.Status)), c.ID, c.Detail)
+			if c.Raw != "" && *verbose {
+				fmt.Println(c.Raw)
+			}
+		}
 	case "urls":
 		ch := findCh()
 		l, err := p.OpenLive(ctx, cfg, ch, provider.SubStream)

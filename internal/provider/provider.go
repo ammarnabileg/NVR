@@ -171,6 +171,29 @@ type ChannelManager interface {
 	ManualRecord(ctx context.Context, cfg DeviceConfig, ch Channel, start bool) error
 }
 
+type DiagStatus string
+
+const (
+	DiagOK      DiagStatus = "ok"
+	DiagWarn    DiagStatus = "warn"
+	DiagFail    DiagStatus = "fail"
+	DiagUnknown DiagStatus = "unknown"
+)
+
+// DiagCheck is one step of a recording diagnosis. Raw holds the device's
+// own answer (secrets removed) so a parser can be verified in the field.
+type DiagCheck struct {
+	ID     string     `json:"id"` // camera.online | storage | schedule | recent
+	Status DiagStatus `json:"status"`
+	Detail string     `json:"detail"`
+	Raw    string     `json:"raw,omitempty"`
+}
+
+// RecordingDiagnoser explains why a channel is (not) recording.
+type RecordingDiagnoser interface {
+	DiagnoseRecording(ctx context.Context, cfg DeviceConfig, ch Channel) []DiagCheck
+}
+
 // Provider is the full connector.
 type Provider interface {
 	Vendor() string
