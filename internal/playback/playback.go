@@ -72,7 +72,10 @@ type LaneView struct {
 type Options struct {
 	Now            func() time.Time // injectable for tests
 	SeekDebounce   time.Duration    // default 200ms
-	DriftTolerance time.Duration    // default 2s; beyond this a lane is re-seeked
+	DriftTolerance time.Duration    // default 5s; beyond this a lane is re-seeked
+	DriftGrace     time.Duration    // default 10s after a (re)load before drift is judged
+	ReseekCooldown time.Duration    // default 30s between drift re-seeks of one lane
+	Logf           func(format string, a ...any)
 	OpenTimeout    time.Duration    // default 15s
 	SearchTimeout  time.Duration    // default 60s (NVR search can be slow)
 	OnChange       func()
@@ -88,6 +91,9 @@ type lane struct {
 	start time.Time    // UTC start of the stream currently loaded
 	diag  uint64
 	dead  bool // search failed; lane keeps its error state
+
+	loadedAt   time.Time // wall time of the last successful Load
+	lastReseek time.Time
 }
 
 type request struct {
@@ -123,7 +129,16 @@ func New(r live.Resolver, d *diag.Registry, opt Options) *Coordinator {
 		opt.SeekDebounce = 200 * time.Millisecond
 	}
 	if opt.DriftTolerance <= 0 {
-		opt.DriftTolerance = 2 * time.Second
+		opt.DriftTolerance = 5 * time.Second
+	}
+	if opt.DriftGrace <= 0 {
+		opt.DriftGrace = 10 * time.Second
+	}
+	if opt.ReseekCooldown <= 0 {
+		opt.ReseekCooldown = 30 * time.Second
+	}
+	if opt.Logf == nil {
+		opt.Logf = func(string, ...any) {}
 	}
 	if opt.OpenTimeout <= 0 {
 		opt.OpenTimeout = 15 * time.Second
@@ -305,10 +320,18 @@ func (c *Coordinator) Tick() {
 				continue
 			}
 			st := l.spec.Player.Stats()
-			if st.PositionOK && !l.start.IsZero() {
+			wall := c.opt.Now()
+			// Position is only trusted once the stream has settled, and only
+			// when it is plausible (some RTSP servers start timestamps at an
+			// arbitrary origin; then drift is simply not measurable).
+			if st.PositionOK && !l.start.IsZero() && wall.Sub(l.loadedAt) >= c.opt.DriftGrace &&
+				st.Position >= 0 && st.Position < 12*time.Hour {
 				l.view.Drift = l.start.Add(st.Position).Sub(now)
 				l.view.DriftOK = true
-				if c.playing && (l.view.Drift > c.opt.DriftTolerance || l.view.Drift < -c.opt.DriftTolerance) {
+				if c.playing && (l.view.Drift > c.opt.DriftTolerance || l.view.Drift < -c.opt.DriftTolerance) &&
+					wall.Sub(l.lastReseek) >= c.opt.ReseekCooldown {
+					c.opt.Logf("playback: lane %s drift %s > %s, re-seeking", l.spec.CameraID, l.view.Drift.Round(time.Millisecond), c.opt.DriftTolerance)
+					l.lastReseek = wall
 					c.routeLocked(l, now)
 				}
 			}
@@ -358,6 +381,7 @@ func (c *Coordinator) worker(wctx context.Context, l *lane) {
 				continue
 			}
 			// stream dropped: re-route at the current cursor
+			c.opt.Logf("playback: lane %s stream ended (%q), reopening", l.spec.CameraID, ev.Err)
 			closeSess()
 			c.mu.Lock()
 			if l.view.State == Playing {
@@ -418,6 +442,7 @@ func (c *Coordinator) worker(wctx context.Context, l *lane) {
 				l.start = r.at
 			}
 			l.view.State, l.view.Err, l.view.DriftOK = Playing, nil, false
+			l.loadedAt = c.opt.Now()
 			_ = l.spec.Player.SetPause(!c.playing)
 		}
 		c.mu.Unlock()

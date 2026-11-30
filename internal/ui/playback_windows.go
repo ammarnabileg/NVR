@@ -4,6 +4,7 @@ package ui
 
 import (
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -207,7 +208,7 @@ func (t *playbackTab) open() {
 	t.day = time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.Local) // operator local day
 	at := t.day.Add(off)
 	t.leave()
-	t.coord = playback.New(t.app.Resolve, t.app.Diag, playback.Options{})
+	t.coord = playback.New(t.app.Resolve, t.app.Diag, playback.Options{Logf: log.Printf})
 	var specs []playback.LaneSpec
 	t.labels = nil
 	for i, c := range t.chosen {

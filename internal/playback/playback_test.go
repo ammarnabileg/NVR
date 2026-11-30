@@ -141,3 +141,35 @@ func TestRunningPastSegmentEndParksLane(t *testing.T) {
 	}
 	c.Close()
 }
+
+func TestDriftReseekRespectsGraceAndCooldown(t *testing.T) {
+	a := fake.New()
+	a.Segments["nvr1/a"] = []provider.Segment{{Start: at(9, 0), End: at(12, 0)}}
+	c, ps, ck, _ := setup(t, map[string]*fake.Provider{"nvr1": a}, []string{"nvr1/a"})
+	c.SeekNow(at(10, 0))
+	c.Play()
+	waitState(t, c, 0, Playing)
+	_, loads := ps[0].Snapshot()
+	// engine reports a wildly wrong position (e.g. still buffering at 0)
+	ck.Add(5 * time.Second) // inside grace: must not reseek
+	c.Tick()
+	time.Sleep(50 * time.Millisecond)
+	if _, n := ps[0].Snapshot(); n != loads {
+		t.Fatalf("reseeked inside grace period: %d -> %d", loads, n)
+	}
+	ck.Add(10 * time.Second) // past grace, drift ~15s: one reseek
+	c.Tick()
+	waitState(t, c, 0, Playing)
+	time.Sleep(50 * time.Millisecond)
+	_, n1 := ps[0].Snapshot()
+	if n1 != loads+1 {
+		t.Fatalf("want exactly one reseek, loads %d -> %d", loads, n1)
+	}
+	ck.Add(12 * time.Second) // past grace of the new load, still inside cooldown
+	c.Tick()
+	time.Sleep(50 * time.Millisecond)
+	if _, n2 := ps[0].Snapshot(); n2 != n1 {
+		t.Fatalf("reseek loop: %d -> %d", n1, n2)
+	}
+	c.Close()
+}
