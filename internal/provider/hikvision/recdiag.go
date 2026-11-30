@@ -20,6 +20,11 @@ import (
 func (p *Provider) DiagnoseRecording(ctx context.Context, cfg provider.DeviceConfig, ch provider.Channel) []provider.DiagCheck {
 	c := newClient(cfg)
 	var out []provider.DiagCheck
+	// What was actually recorded is read first: it is the verified signal and
+	// it disambiguates the settings checks (field: disks reported freeSpace=0
+	// on an NVR that was still recording — normal with overwrite enabled).
+	recent := p.RecordingStatus(ctx, cfg, ch, time.Now())
+	writing := recent.State == provider.RecActive || recent.State == provider.RecIdle
 	add := func(id string, st provider.DiagStatus, detail string, raw []byte) {
 		out = append(out, provider.DiagCheck{ID: id, Status: st, Detail: detail, Raw: scrub(raw)})
 	}
@@ -76,8 +81,10 @@ func (p *Provider) DiagnoseRecording(ctx context.Context, cfg provider.DeviceCon
 			add("storage", provider.DiagFail, "no healthy disk: "+strings.Join(bad, ", "), raw)
 		case len(bad) > 0:
 			add("storage", provider.DiagWarn, fmt.Sprintf("%d healthy, problems: %s", ok, strings.Join(bad, ", ")), raw)
+		case len(full) == ok && writing:
+			add("storage", provider.DiagOK, fmt.Sprintf("%d disk(s) ok, full and overwriting oldest footage (new recordings are being written)", ok), nil)
 		case len(full) == ok:
-			add("storage", provider.DiagWarn, "all disks full (recording continues only if overwrite is enabled)", raw)
+			add("storage", provider.DiagWarn, "all disks full and nothing recorded recently: check that overwrite is enabled", raw)
 		default:
 			add("storage", provider.DiagOK, fmt.Sprintf("%d disk(s) ok", ok), nil)
 		}
@@ -106,7 +113,7 @@ func (p *Provider) DiagnoseRecording(ctx context.Context, cfg provider.DeviceCon
 	}
 
 	// 4. what actually got recorded (the verified path)
-	st := p.RecordingStatus(ctx, cfg, ch, time.Now())
+	st := recent
 	switch st.State {
 	case provider.RecActive:
 		add("recent", provider.DiagOK, "recording now", nil)

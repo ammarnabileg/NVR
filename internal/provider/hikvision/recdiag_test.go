@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ammarnabileg/nvr/internal/provider"
 )
@@ -62,6 +63,30 @@ func TestDiagnoseOfflineCameraAndMotionOnly(t *testing.T) {
 	m := byID(New().DiagnoseRecording(context.Background(), cfg, ch1))
 	if m["camera.online"].Status != provider.DiagFail || !strings.Contains(m["camera.online"].Detail, "connectFail") ||
 		m["storage"].Status != provider.DiagOK || m["schedule"].Status != provider.DiagWarn {
+		t.Fatalf("%+v", m)
+	}
+}
+
+func TestFullDisksAreOKWhileStillRecording(t *testing.T) {
+	now := time.Now().UTC()
+	f := func(t time.Time) string { return t.Format("2006-01-02T15:04:05") + "Z" }
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ISAPI/ContentMgmt/InputProxy/channels/status", func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `<InputProxyChannelStatus><id>1</id><online>true</online></InputProxyChannelStatus>`)
+	})
+	mux.HandleFunc("/ISAPI/ContentMgmt/Storage", func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `<hddList><hdd><id>1</id><status>ok</status><freeSpace>0</freeSpace></hdd></hddList>`)
+	})
+	mux.HandleFunc("/ISAPI/ContentMgmt/search", func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `<CMSearchResult><responseStatusStrg>OK</responseStatusStrg><matchList><searchMatchItem><timeSpan><startTime>`+
+			f(now.Add(-5*time.Minute))+`</startTime><endTime>`+f(now)+`</endTime></timeSpan></searchMatchItem></matchList></CMSearchResult>`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	host, port, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+	p, _ := strconv.Atoi(port)
+	m := byID(New().DiagnoseRecording(context.Background(), provider.DeviceConfig{Host: host, HTTPPort: p, Clock: provider.ClockConfig{WireIsUTC: true}}, ch1))
+	if m["storage"].Status != provider.DiagOK || m["recent"].Status != provider.DiagOK {
 		t.Fatalf("%+v", m)
 	}
 }
