@@ -61,7 +61,7 @@ func (t *liveTab) page() TabPage {
 		Title:  "اللايف",
 		Layout: HBox{MarginsZero: true},
 		Children: []Widget{
-			Composite{AssignTo: &t.host, Background: SolidColorBrush{Color: walk.RGB(20, 20, 20)}},
+			Composite{AssignTo: &t.host, StretchFactor: 4, Background: SolidColorBrush{Color: walk.RGB(18, 18, 20)}},
 			Composite{MaxSize: Size{Width: 300}, Layout: VBox{}, Children: []Widget{
 				Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
 					Label{Text: "عدد المربعات:"},
@@ -95,6 +95,7 @@ func (t *liveTab) init() {
 		vt.outer, _ = walk.NewComposite(t.host)
 		noMirror(vt.outer)
 		vt.title, _ = walk.NewLabel(vt.outer)
+		styleTitle(vt.title)
 		vt.title.SetText(fmt.Sprintf("%d", i+1))
 		vt.video, _ = walk.NewComposite(vt.outer)
 		vt.video.SetBackground(black)
@@ -131,6 +132,7 @@ func (t *liveTab) showStatus(s live.TileStatus) {
 		txt += ": " + Describe(s.Err)
 	}
 	vt.title.SetText(txt)
+	vt.title.SetTextColor(stateColor(s.State))
 }
 
 func (t *liveTab) refreshCams() {
@@ -398,4 +400,26 @@ func (t *liveTab) leave() {
 		}
 	}
 	t.mgr = t.newMgr()
+}
+
+var titleBrush, _ = walk.NewSolidColorBrush(walk.RGB(38, 40, 46))
+
+func styleTitle(l *walk.Label) {
+	l.SetBackground(titleBrush)
+	l.SetTextColor(walk.RGB(225, 228, 235))
+	if f, err := walk.NewFont("Segoe UI", 9, walk.FontBold); err == nil {
+		l.SetFont(f)
+	}
+}
+
+func stateColor(s live.State) walk.Color {
+	switch s {
+	case live.Playing:
+		return walk.RGB(120, 220, 140)
+	case live.Connecting, live.Retrying:
+		return walk.RGB(240, 200, 90)
+	case live.Failed:
+		return walk.RGB(255, 110, 110)
+	}
+	return walk.RGB(225, 228, 235)
 }

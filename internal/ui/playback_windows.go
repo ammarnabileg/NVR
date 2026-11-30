@@ -42,8 +42,8 @@ func (t *playbackTab) page() TabPage {
 		Title:  "المراجعة (Playback)",
 		Layout: HBox{MarginsZero: true},
 		Children: []Widget{
-			Composite{Layout: VBox{MarginsZero: true}, Children: []Widget{
-				Composite{AssignTo: &t.host, Background: SolidColorBrush{Color: walk.RGB(20, 20, 20)}},
+			Composite{StretchFactor: 4, Layout: VBox{MarginsZero: true}, Children: []Widget{
+				Composite{AssignTo: &t.host, StretchFactor: 4, MinSize: Size{Height: 320}, Background: SolidColorBrush{Color: walk.RGB(18, 18, 20)}},
 				Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
 					PushButton{Text: "تشغيل", OnClicked: func() {
 						if t.coord != nil {
@@ -99,6 +99,7 @@ func (t *playbackTab) init() {
 		vt.outer, _ = walk.NewComposite(t.host)
 		noMirror(vt.outer)
 		vt.title, _ = walk.NewLabel(vt.outer)
+		styleTitle(vt.title)
 		vt.video, _ = walk.NewComposite(vt.outer)
 		vt.video.SetBackground(black)
 		noMirror(vt.video)
@@ -370,6 +371,7 @@ func (t *playbackTab) tick() {
 		}
 		if vt.title.Text() != txt {
 			vt.title.SetText(txt)
+			vt.title.SetTextColor(laneColor(l.State))
 		}
 	}
 	t.tl.Invalidate()
@@ -389,4 +391,16 @@ func (t *playbackTab) leave() {
 			vt.player = nil
 		}
 	}
+}
+
+func laneColor(s playback.LaneState) walk.Color {
+	switch s {
+	case playback.Playing:
+		return walk.RGB(120, 220, 140)
+	case playback.Loading, playback.Gap:
+		return walk.RGB(240, 200, 90)
+	case playback.NoRecording:
+		return walk.RGB(180, 185, 195)
+	}
+	return walk.RGB(255, 110, 110)
 }

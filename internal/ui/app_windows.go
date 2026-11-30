@@ -24,6 +24,14 @@ import (
 	"github.com/ammarnabileg/nvr/internal/provider"
 )
 
+// tab indices (strip is right-to-left visually, so the slice is reversed)
+const (
+	tabDiag = iota
+	tabPlayback
+	tabLive
+	tabDevices
+)
+
 type App struct {
 	Cat      *catalog.Service
 	Diag     *diag.Registry
@@ -80,10 +88,8 @@ func (a *App) Run() error {
 		Children: []Widget{
 			TabWidget{
 				AssignTo: &a.tabs,
+				// LTR tab strip: listed in reverse so "Devices" sits at the right edge.
 				Pages: []TabPage{
-					a.dev.page(),
-					a.lv.page(),
-					a.pb.page(),
 					{
 						Title:  "التشخيص",
 						Layout: VBox{},
@@ -91,6 +97,9 @@ func (a *App) Run() error {
 							TextEdit{AssignTo: &a.diagText, ReadOnly: true, VScroll: true, Font: Font{Family: "Consolas", PointSize: 9}},
 						},
 					},
+					a.pb.page(),
+					a.lv.page(),
+					a.dev.page(),
 				},
 			},
 		},
@@ -99,6 +108,7 @@ func (a *App) Run() error {
 		return err
 	}
 
+	a.tabs.SetCurrentIndex(tabDevices)
 	a.dev.init()
 	a.lv.init()
 	a.pb.init()
@@ -137,10 +147,10 @@ func (a *App) Run() error {
 
 func (a *App) onTab() {
 	switch a.tabs.CurrentIndex() {
-	case 1:
+	case tabLive:
 		a.pb.leave()
 		a.lv.enter()
-	case 2:
+	case tabPlayback:
 		a.lv.leave()
 		a.pb.enter()
 	default:
