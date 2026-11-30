@@ -98,6 +98,9 @@ func NewMPV(window uintptr) (Player, error) {
 		// Many small tiles: cheap scalers, no debanding/dithering. Matters a
 		// lot on machines without a GPU (D3D11 falls back to WARP = CPU).
 		{"profile", "fast"},
+		// Each tile is its own decoder: cap threads so 16-64 instances do not
+		// oversubscribe the CPU when decoding in software.
+		{"vd-lavc-threads", "2"},
 	}
 	for _, o := range opts {
 		if err := m.setOpt(o[0], o[1]); err != nil {

@@ -23,6 +23,7 @@ type videoLayer struct {
 	mu      sync.Mutex
 	wins    map[string]*vwin
 	hidden  bool // a modal is open in the page
+	ui      func(func()) // posts to the UI thread (non-blocking)
 }
 
 type vwin struct {
@@ -34,8 +35,19 @@ type vwin struct {
 
 var staticClass, _ = syscall.UTF16PtrFromString("STATIC")
 
-func newVideoLayer(parent win.HWND, f media.Factory) *videoLayer {
-	return &videoLayer{parent: parent, factory: f, wins: map[string]*vwin{}}
+func newVideoLayer(parent win.HWND, f media.Factory, ui func(func())) *videoLayer {
+	return &videoLayer{parent: parent, factory: f, wins: map[string]*vwin{}, ui: ui}
+}
+
+// dispose closes the player OFF the UI thread (mpv tears down its window on
+// its own thread and may need the parent's thread to answer meanwhile), then
+// destroys our window on the UI thread.
+func (v *videoLayer) dispose(w *vwin) {
+	procShowWindowAsync.Call(uintptr(w.hwnd), win.SW_HIDE)
+	go func() {
+		w.player.Close()
+		v.ui(func() { win.DestroyWindow(w.hwnd) })
+	}()
 }
 
 // get returns (creating if needed) the window and player for key.
@@ -78,14 +90,20 @@ func (v *videoLayer) place(key string, x, y, w, h int, show bool) {
 	v.apply(vw)
 }
 
+// apply never blocks: libmpv owns a child window on its own (busy) thread,
+// and a synchronous SetWindowPos/ShowWindow waits for that thread to answer.
+// With many software-decoded streams that froze the whole UI (field test,
+// 14 cameras), so every call here is asynchronous.
 func (v *videoLayer) apply(vw *vwin) {
 	if v.hidden || !vw.show || vw.rect[2] <= 0 || vw.rect[3] <= 0 {
-		win.ShowWindow(vw.hwnd, win.SW_HIDE)
+		procShowWindowAsync.Call(uintptr(vw.hwnd), win.SW_HIDE)
 		return
 	}
 	win.SetWindowPos(vw.hwnd, win.HWND_TOP, int32(vw.rect[0]), int32(vw.rect[1]), int32(vw.rect[2]), int32(vw.rect[3]),
-		win.SWP_NOACTIVATE|win.SWP_SHOWWINDOW)
+		win.SWP_NOACTIVATE|win.SWP_SHOWWINDOW|win.SWP_ASYNCWINDOWPOS)
 }
+
+var procShowWindowAsync = syscall.NewLazyDLL("user32.dll").NewProc("ShowWindowAsync")
 
 // setHidden hides every video window (modal dialogs live in the page and
 // would otherwise be covered).
@@ -115,8 +133,7 @@ func (v *videoLayer) release(prefix string) {
 	}
 	v.mu.Unlock()
 	for _, w := range gone {
-		w.player.Close()
-		win.DestroyWindow(w.hwnd)
+		v.dispose(w)
 	}
 }
 
@@ -127,8 +144,7 @@ func (v *videoLayer) releaseKey(key string) {
 	delete(v.wins, key)
 	v.mu.Unlock()
 	if w != nil {
-		w.player.Close()
-		win.DestroyWindow(w.hwnd)
+		v.dispose(w)
 	}
 }
 
