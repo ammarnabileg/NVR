@@ -194,7 +194,7 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 	case "live.rects":
 		var in struct{ Rects []rect }
 		_ = json.Unmarshal(raw, &in)
-		a.onUI(func() { a.live.place(in.Rects) })
+		a.live.place(in.Rects)
 		return nil, nil
 	case "live.state":
 		return a.live.snapshot(), nil
@@ -205,7 +205,7 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 	case "video.hidden":
 		var in struct{ Hidden bool }
 		_ = json.Unmarshal(raw, &in)
-		a.onUI(func() { a.video.setHidden(in.Hidden) })
+		a.video.setHidden(in.Hidden)
 		return nil, nil
 
 	// ---- playback ----
@@ -221,11 +221,9 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 	case "pb.rects":
 		var in struct{ Rects []rect }
 		_ = json.Unmarshal(raw, &in)
-		a.onUI(func() {
-			for _, r := range in.Rects {
-				a.video.place(fmt.Sprintf("pb:%d", r.I), r.X, r.Y, r.W, r.H, a.pbShow(r.I))
-			}
-		})
+		for _, r := range in.Rects {
+			a.video.place(fmt.Sprintf("pb:%d", r.I), r.X, r.Y, r.W, r.H, a.pbShow(r.I))
+		}
 		return nil, nil
 	case "pb.state":
 		return a.pbState(), nil
@@ -326,7 +324,7 @@ func (ls *liveState) onStatus(s live.TileStatus) {
 	playing := s.State == live.Playing
 	ls.mu.Unlock()
 	key := fmt.Sprintf("live:%d", s.Tile)
-	ls.a.w.Dispatch(func() { ls.a.video.setShow(key, playing) })
+	go ls.a.video.setShow(key, playing)
 }
 
 func (ls *liveState) apply(grid int, cells map[int]string, zoom int) error {
@@ -358,7 +356,7 @@ func (ls *liveState) apply(grid int, cells map[int]string, zoom int) error {
 		ls.mu.Unlock()
 		if cam == "" {
 			ls.mgr.Clear(i)
-			ls.a.w.Dispatch(func() { ls.a.video.setShow(fmt.Sprintf("live:%d", i), false) })
+			ls.a.video.setShow(fmt.Sprintf("live:%d", i), false)
 			continue
 		}
 		if !bound {
@@ -386,7 +384,7 @@ func (ls *liveState) unbind(i int) {
 	delete(ls.bound, i)
 	delete(ls.tiles, i)
 	ls.mu.Unlock()
-	ls.a.onUI(func() { ls.a.video.releaseKey(fmt.Sprintf("live:%d", i)) })
+	ls.a.video.releaseKey(fmt.Sprintf("live:%d", i))
 }
 
 func (ls *liveState) place(rs []rect) {
@@ -435,11 +433,9 @@ func (ls *liveState) close() {
 	ls.bound = map[int]bool{}
 	ls.tiles = map[int]*tileInfo{}
 	ls.mu.Unlock()
-	ls.a.onUI(func() {
-		for _, i := range idx {
-			ls.a.video.releaseKey(fmt.Sprintf("live:%d", i))
-		}
-	})
+	for _, i := range idx {
+		ls.a.video.releaseKey(fmt.Sprintf("live:%d", i))
+	}
 }
 
 // ---------------- playback ----------------
@@ -458,11 +454,9 @@ func (a *App) pbClose() {
 	if pb != nil {
 		pb.Close()
 	}
-	a.onUI(func() {
-		for i := 0; i < n; i++ {
-			a.video.releaseKey(fmt.Sprintf("pb:%d", i))
-		}
-	})
+	for i := 0; i < n; i++ {
+		a.video.releaseKey(fmt.Sprintf("pb:%d", i))
+	}
 }
 
 func (a *App) pbOpen(ids []string, date, clock string) (any, error) {
@@ -555,16 +549,14 @@ func (a *App) pbState() map[string]any {
 		lanes = append(lanes, m)
 		key := fmt.Sprintf("pb:%d", i)
 		show := l.State == playback.Playing
-		a.w.Dispatch(func() { a.video.setShow(key, show) })
+		go a.video.setShow(key, show)
 	}
 	return map[string]any{"open": true, "now": pb.Now().UnixMilli(), "playing": pb.Playing(), "lanes": lanes}
 }
 
 // videoPlayer: window created on the UI thread, player created off it.
 func (a *App) videoPlayer(key string) (media.Player, error) {
-	var w *vwin
-	var err error
-	a.onUI(func() { w, err = a.video.window(key) })
+	w, err := a.video.window(key)
 	if err != nil {
 		return nil, err
 	}

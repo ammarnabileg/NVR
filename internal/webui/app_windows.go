@@ -94,7 +94,7 @@ func (a *App) Run() error {
 	defer a.w.Destroy()
 	hwnd := win.HWND(uintptr(a.w.Window()))
 	win.ShowWindow(hwnd, win.SW_MAXIMIZE)
-	a.video = newVideoLayer(hwnd, a.NewVideo, func(f func()) { a.w.Dispatch(f) })
+	a.video = newVideoLayer(hwnd, a.NewVideo)
 	a.live = newLiveState(a)
 
 	// One async bridge: api(method, argsJSON, callbackID). Work runs off the
