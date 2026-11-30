@@ -70,6 +70,10 @@ $here = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)   # repo root if r
 if (Test-Path (Join-Path $here "cmd\viewer")) {
     $Dir = $here
     Write-Host "Using the repository this script lives in: $Dir"
+    if (Have git) {
+        git -C $Dir pull --ff-only
+        if ($LASTEXITCODE -ne 0) { Write-Warning "git pull failed; building the existing copy" }
+    }
 } elseif (Test-Path (Join-Path $Dir "cmd\viewer")) {
     Write-Host "Repository already present: $Dir"
     if (Have git) { git -C $Dir pull --ff-only; if ($LASTEXITCODE -ne 0) { Write-Warning "git pull failed; building the existing copy" } }
