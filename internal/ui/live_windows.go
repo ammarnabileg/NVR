@@ -9,6 +9,7 @@ import (
 
 	"github.com/lxn/walk"
 	. "github.com/lxn/walk/declarative"
+	"github.com/lxn/win"
 
 	"github.com/ammarnabileg/nvr/internal/catalog"
 	"github.com/ammarnabileg/nvr/internal/live"
@@ -38,6 +39,7 @@ type liveTab struct {
 	app     *App
 	host    *walk.Composite
 	gridBar *walk.Composite
+	slot    *walk.CustomWidget
 	tree    *walk.TreeView
 	srcCB   *walk.ComboBox
 	search  *walk.LineEdit
@@ -72,7 +74,10 @@ func (t *liveTab) page() TabPage {
 		Children: []Widget{
 			Composite{StretchFactor: 4, Layout: VBox{Margins: Margins{Left: 8, Top: 8, Right: 8, Bottom: 8}}, Children: []Widget{
 				Composite{AssignTo: &t.gridBar, Layout: HBox{MarginsZero: true}, Children: toolbar},
-				Composite{AssignTo: &t.host, StretchFactor: 4, Background: SolidColorBrush{Color: walk.RGB(18, 18, 20)}},
+				// walk gives no space to a container without a layout, so a greedy
+				// placeholder takes the space and the tile host is pinned onto it.
+				CustomWidget{AssignTo: &t.slot, StretchFactor: 4, Paint: paintDark},
+				Composite{AssignTo: &t.host, Background: SolidColorBrush{Color: walk.RGB(18, 18, 20)}},
 			}},
 			Composite{MinSize: Size{Width: 300}, MaxSize: Size{Width: 300}, Layout: VBox{}, Children: []Widget{
 				Label{Text: "بحث", TextColor: walk.RGB(90, 96, 110)},
@@ -112,6 +117,7 @@ func (t *liveTab) init() {
 		t.tiles[i] = vt
 	}
 	t.host.SizeChanged().Attach(t.layoutTiles)
+	pinToSlot(t.slot, t.host)
 	t.ready = true
 	t.markGrid()
 	t.reloadSources()
@@ -444,4 +450,23 @@ func (t *liveTab) markGrid() {
 			}
 		}
 	}
+}
+
+func paintDark(c *walk.Canvas, r walk.Rectangle) error {
+	b, err := walk.NewSolidColorBrush(walk.RGB(18, 18, 20))
+	if err != nil {
+		return err
+	}
+	defer b.Dispose()
+	return c.FillRectanglePixels(b, c.BoundsPixels())
+}
+
+// pinToSlot keeps host exactly over slot (same parent), on top of it.
+func pinToSlot(slot *walk.CustomWidget, host *walk.Composite) {
+	sync := func() {
+		host.SetBoundsPixels(slot.BoundsPixels())
+		win.SetWindowPos(host.Handle(), win.HWND_TOP, 0, 0, 0, 0, win.SWP_NOMOVE|win.SWP_NOSIZE|win.SWP_NOACTIVATE)
+	}
+	slot.BoundsChanged().Attach(sync)
+	sync()
 }

@@ -20,6 +20,7 @@ type playbackTab struct {
 	app      *App
 	search   *walk.LineEdit
 	tree     *walk.TreeView
+	slot     *walk.CustomWidget
 	chosenLB *walk.ListBox
 	dateL    *walk.Label
 	playBtn  *walk.PushButton
@@ -54,7 +55,8 @@ func (t *playbackTab) page() TabPage {
 		Layout: HBox{MarginsZero: true, Spacing: 0},
 		Children: []Widget{
 			Composite{StretchFactor: 4, Layout: VBox{Margins: Margins{Left: 8, Top: 8, Right: 8, Bottom: 8}}, Children: []Widget{
-				Composite{AssignTo: &t.host, StretchFactor: 4, MinSize: Size{Height: 320}, Background: SolidColorBrush{Color: walk.RGB(18, 18, 20)}},
+				CustomWidget{AssignTo: &t.slot, StretchFactor: 4, MinSize: Size{Height: 320}, Paint: paintDark},
+				Composite{AssignTo: &t.host, Background: SolidColorBrush{Color: walk.RGB(18, 18, 20)}},
 				Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
 					PushButton{Text: "15د", MaxSize: Size{Width: 50}, OnClicked: span(3)},
 					PushButton{Text: "ساعة", MaxSize: Size{Width: 50}, OnClicked: span(2)},
@@ -104,6 +106,7 @@ func (t *playbackTab) init() {
 		t.tiles[i] = vt
 	}
 	t.host.SizeChanged().Attach(t.layout)
+	pinToSlot(t.slot, t.host)
 	t.tl.MouseDown().Attach(func(x, y int, b walk.MouseButton) {
 		if b == walk.LeftButton {
 			t.dragging = true
