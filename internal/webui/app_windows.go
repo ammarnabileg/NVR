@@ -163,6 +163,7 @@ func describe(err error) string {
 		provider.KindSessionLimit:  "تم بلوغ حد الجلسات على الجهاز",
 		provider.KindNoRecording:   "لا يوجد تسجيل",
 		provider.KindNativeMissing: "مكتبة الفيديو غير مثبتة",
+		provider.KindSecurity:      "تحذير أمني: شهادة الجهاز تغيّرت منذ إضافته. قد يكون الجهاز استُبدل أو هناك اعتراض للاتصال. لا تُعِد الوثوق إلا بعد التأكد",
 	}[provider.KindOf(err)]
 	if msg == "" {
 		return err.Error()

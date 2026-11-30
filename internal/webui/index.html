@@ -174,7 +174,10 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
 
 <!-- DIAG -->
 <section class="view" id="v-diag">
-  <main><div class="scroll grow" style="background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px"><pre id="diagText"></pre></div></main>
+  <main>
+    <div class="row"><span class="sec grow">حالة الأجهزة والجلسات — تتحدث كل ثانيتين</span><button class="primary" id="bExport">تصدير حزمة تشخيص للدعم الفني</button></div>
+    <div class="scroll grow" style="background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px"><pre id="diagText"></pre></div>
+  </main>
 </section>
 </div>
 
@@ -430,12 +433,14 @@ function devHead() {
   const d = dv.sel; if (!d) { h.appendChild(el('div', 'sec', 'اختر جهازًا من القائمة')); return; }
   const info = el('div', 'grow'); const t = el('div', null, d.name); t.style.fontSize = '18px'; t.style.fontWeight = '700';
   info.append(t, el('div', 'sec', [d.host, d.model, d.firmware, d.lastSync ? 'آخر مزامنة ' + d.lastSync : 'لم تتم المزامنة'].filter(Boolean).join(' · ')));
+  if (d.https) info.append(el('div', 'sec', d.tlsPin ? 'شهادة HTTPS مثبّتة: ' + d.tlsPin.slice(0, 16) + '…' : 'شهادة HTTPS: ستُثبَّت عند أول اختبار اتصال'));
   if (d.lastError) info.append(el('div', 'err', d.lastError));
   const mk = (l, f, p) => { const b = el('button', p ? 'primary' : '', l); b.onclick = async () => { b.disabled = true; try { await f(); } catch (e) { fail(e); } b.disabled = false; }; return b; };
   h.append(info,
-    mk('اختبار الاتصال', async () => { const r = await api('testDevice', {id: d.id}); toast(`متصل · ${r.model} · ${r.firmware} · فرق التوقيت ${r.offset}`); devLoad(); }),
+    mk('اختبار الاتصال', async () => { const r = await api('testDevice', {id: d.id}); toast(`متصل · ${r.model} · ${r.firmware} · فرق التوقيت ${r.offset}` + (r.pinned ? ' · ثُبّتت شهادة الجهاز' : '')); devLoad(); }),
     mk('جلب / مزامنة القنوات', async () => { const r = await api('syncDevice', {id: d.id}); toast(`جديدة ${r.Added} · محدّثة ${r.Updated} · غير متاحة ${r.MarkedUnavailable}`); devLoad(); }, true),
     mk('تعديل', () => devForm(d)),
+    ...(d.https && d.tlsPin ? [mk('إعادة الوثوق بالشهادة', async () => { const ok = await modal('إعادة الوثوق بشهادة الجهاز؟', el('div', 'sec', 'افعل ذلك فقط إذا كنت متأكدًا أن الجهاز تغيّرت شهادته لسبب معروف (تحديث Firmware، استبدال الجهاز). سيُثبَّت ما يقدّمه الجهاز في الاختبار التالي.'), [['إعادة الوثوق', true, true], ['إلغاء', false]]); if (ok) { await api('resetPin', {id: d.id}); devLoad(); } })] : []),
     mk('حذف', async () => { const ok = await modal('حذف ' + d.name + '؟', el('div', 'sec', 'سيُحذف الجهاز وكل قنواته من الدليل. التسجيلات على الجهاز لا تتأثر.'), [['حذف', true, true], ['إلغاء', false]]); if (ok) { await api('deleteDevice', {id: d.id}); dv.sel = null; devLoad(); } }));
 }
 async function devCams() {
@@ -476,6 +481,8 @@ async function devForm(d) {
 // ---------- DIAG ----------
 let diagT;
 async function diagLoad() { clearInterval(diagT); const go = async () => { if (view !== 'diag') return clearInterval(diagT); try { $('#diagText').textContent = await api('diag'); } catch (e) {} }; go(); diagT = setInterval(go, 2000); }
+
+$('#bExport').onclick = async () => { try { const p = await api('exportDiag'); toast('حُفظت على سطح المكتب: ' + p.split('\\').pop() + ' — لا تحتوي كلمات مرور'); } catch (e) { fail(e); } };
 
 // ---------- start ----------
 (async () => {

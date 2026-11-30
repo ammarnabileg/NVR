@@ -71,6 +71,7 @@ func (p *Provider) TestConnection(ctx context.Context, cfg provider.DeviceConfig
 	info := provider.DeviceInfo{
 		Name: di.DeviceName, Model: di.Model, Serial: di.SerialNumber,
 		Firmware: strings.TrimSpace(di.FirmwareVersion + " " + di.FirmwareDate), DeviceType: di.DeviceType,
+		TLSFingerprint: c.seen,
 	}
 	off, ok := p.detectOffset(ctx, cfg, c, true)
 	info.UTCOffset = off

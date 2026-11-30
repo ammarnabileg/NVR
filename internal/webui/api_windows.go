@@ -50,7 +50,7 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 			out = append(out, map[string]any{"id": d.ID, "name": d.Name, "host": d.Host, "httpPort": d.HTTPPort,
 				"rtspPort": d.RTSPPort, "https": d.HTTPS, "username": d.Username, "clockAuto": d.ClockAuto,
 				"clockOffsetMin": d.ClockOffsetMin, "clockWireUTC": d.ClockWireUTC, "model": d.Model,
-				"firmware": d.Firmware, "lastSync": localTime(d.LastSync), "lastError": d.LastError})
+				"firmware": d.Firmware, "lastSync": localTime(d.LastSync), "lastError": d.LastError, "tlsPin": d.TLSPin})
 		}
 		return out, nil
 	case "saveDevice":
@@ -73,10 +73,19 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 		if strings.TrimSpace(in.Name) == "" || strings.TrimSpace(in.Host) == "" || in.Username == "" || (in.ID == "" && in.Password == "") {
 			return nil, fmt.Errorf("الاسم والعنوان واسم المستخدم وكلمة المرور مطلوبة")
 		}
+		endpointChanged := d.ID != "" && (d.Host != strings.TrimSpace(in.Host) || d.HTTPPort != in.HTTPPort || d.HTTPS != in.HTTPS)
 		d.Name, d.Host, d.Username = strings.TrimSpace(in.Name), strings.TrimSpace(in.Host), in.Username
 		d.HTTPPort, d.RTSPPort, d.HTTPS = in.HTTPPort, in.RTSPPort, in.HTTPS
 		d.ClockAuto, d.ClockOffsetMin, d.ClockWireUTC = in.ClockAuto, in.ClockOffsetMin, in.ClockWireUTC
-		return d.ID, a.Cat.SaveDevice(&d, in.Password)
+		if err := a.Cat.SaveDevice(&d, in.Password); err != nil {
+			return nil, err
+		}
+		if endpointChanged { // a different endpoint has a different certificate
+			_ = a.Cat.SetTLSPin(d.ID, "")
+		}
+		return d.ID, nil
+	case "resetPin":
+		return nil, a.Cat.SetTLSPin(str("id"), "")
 	case "deleteDevice":
 		return nil, a.Cat.DeleteDevice(str("id"))
 	case "testDevice":
@@ -101,8 +110,13 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 		}
 		d.Model, d.Serial, d.Firmware, d.LastError = info.Model, info.Serial, info.Firmware, ""
 		_ = a.Cat.SaveDevice(&d, "")
+		pinned := ""
+		if d.HTTPS && d.TLSPin == "" && info.TLSFingerprint != "" {
+			_ = a.Cat.SetTLSPin(d.ID, info.TLSFingerprint) // trust on first use
+			pinned = info.TLSFingerprint
+		}
 		return map[string]any{"model": info.Model, "serial": info.Serial, "firmware": info.Firmware,
-			"offset": info.UTCOffset.String()}, nil
+			"offset": info.UTCOffset.String(), "pinned": pinned}, nil
 	case "syncDevice":
 		d, err := a.Cat.Device(str("id"))
 		if err != nil {
@@ -248,6 +262,9 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 		a.pbClose()
 		return nil, nil
 
+	case "exportDiag":
+		rep, _ := a.dispatch("diag", nil)
+		return a.exportDiagnostics(fmt.Sprint(rep))
 	case "diag":
 		names := map[string]string{}
 		if ds, err := a.Cat.Devices(); err == nil {

@@ -48,6 +48,11 @@ type DeviceConfig struct {
 	HTTPPort int
 	RTSPPort int
 	HTTPS    bool
+	// TLSPin is the hex SHA-256 of the device's leaf certificate (DER),
+	// pinned on first successful HTTPS connection (trust on first use).
+	// NVRs use self-signed certificates, so CA validation is impossible;
+	// the pin is what stops a man-in-the-middle after enrolment.
+	TLSPin   string
 	Username string
 	Password string
 	// DeviceClock describes how timestamps on the wire relate to UTC.
@@ -69,6 +74,7 @@ type ClockConfig struct {
 type DeviceInfo struct {
 	Name, Model, Serial, Firmware, DeviceType string
 	UTCOffset                                 time.Duration // detected device offset
+	TLSFingerprint                            string        // observed leaf cert SHA-256 (HTTPS only)
 }
 
 // Channel as reported by the device. Key is the connector's stable identifier
@@ -157,11 +163,12 @@ const (
 	KindSessionLimit
 	KindNoRecording
 	KindNativeMissing // SDK / media DLL not installed
+	KindSecurity      // TLS certificate does not match the pinned one
 )
 
 func (k ErrKind) String() string {
 	return [...]string{"unknown", "offline", "auth", "permission", "not-supported",
-		"session-limit", "no-recording", "native-missing"}[k]
+		"session-limit", "no-recording", "native-missing", "security"}[k]
 }
 
 // Error is a classified error. Detail must never include secrets.

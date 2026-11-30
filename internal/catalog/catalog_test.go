@@ -135,3 +135,26 @@ func TestSyntheticCatalog1500(t *testing.T) {
 		t.Fatal("layout not persisted")
 	}
 }
+
+func TestTLSPinSurvivesSaveAndCanBeCleared(t *testing.T) {
+	s := newSvc(t)
+	d := &Device{Name: "N", Host: "h", Username: "u", HTTPS: true}
+	s.SaveDevice(d, "pw")
+	if err := s.SetTLSPin(d.ID, "abc"); err != nil {
+		t.Fatal(err)
+	}
+	d.Name = "renamed"
+	s.SaveDevice(d, "") // ordinary edits must not drop the pin
+	got, _ := s.Device(d.ID)
+	if got.TLSPin != "abc" {
+		t.Fatalf("pin lost: %q", got.TLSPin)
+	}
+	cfg, _ := s.Config(got)
+	if cfg.TLSPin != "abc" {
+		t.Fatal("pin not passed to connector")
+	}
+	s.SetTLSPin(d.ID, "")
+	if got, _ = s.Device(d.ID); got.TLSPin != "" {
+		t.Fatal("pin not cleared")
+	}
+}

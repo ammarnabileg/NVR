@@ -56,6 +56,8 @@ var migrations = []string{
 		camera_id TEXT NOT NULL REFERENCES cameras(id) ON DELETE CASCADE,
 		PRIMARY KEY(layout_id, cell)
 	);`,
+	// v2: pinned TLS certificate fingerprint per device (trust on first use)
+	`ALTER TABLE devices ADD COLUMN tls_pin TEXT NOT NULL DEFAULT '';`,
 }
 
 // Open opens (or creates) the database at path; use ":memory:" in tests.

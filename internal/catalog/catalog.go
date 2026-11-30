@@ -28,6 +28,7 @@ type Device struct {
 	Model, Serial, Firmware string
 	LastSync                string
 	LastError               string
+	TLSPin                  string // set via SetTLSPin only
 }
 
 type Camera struct {
@@ -107,12 +108,12 @@ func (s *Service) DeleteDevice(id string) error {
 	return nil
 }
 
-const devCols = `id,name,vendor,host,http_port,rtsp_port,https,username,secret_ref,clock_auto,clock_offset_min,clock_wire_utc,model,serial,firmware,last_sync,last_error`
+const devCols = `id,name,vendor,host,http_port,rtsp_port,https,username,secret_ref,clock_auto,clock_offset_min,clock_wire_utc,model,serial,firmware,last_sync,last_error,tls_pin`
 
 func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	var d Device
 	err := r.Scan(&d.ID, &d.Name, &d.Vendor, &d.Host, &d.HTTPPort, &d.RTSPPort, &d.HTTPS, &d.Username, &d.SecretRef,
-		&d.ClockAuto, &d.ClockOffsetMin, &d.ClockWireUTC, &d.Model, &d.Serial, &d.Firmware, &d.LastSync, &d.LastError)
+		&d.ClockAuto, &d.ClockOffsetMin, &d.ClockWireUTC, &d.Model, &d.Serial, &d.Firmware, &d.LastSync, &d.LastError, &d.TLSPin)
 	return d, err
 }
 
@@ -145,7 +146,7 @@ func (s *Service) Config(d Device) (provider.DeviceConfig, error) {
 	}
 	return provider.DeviceConfig{
 		ID: d.ID, Vendor: d.Vendor, Host: d.Host, HTTPPort: d.HTTPPort, RTSPPort: d.RTSPPort, HTTPS: d.HTTPS,
-		Username: d.Username, Password: pw,
+		Username: d.Username, Password: pw, TLSPin: d.TLSPin,
 		Clock: provider.ClockConfig{AutoOffset: d.ClockAuto, FixedOffset: time.Duration(d.ClockOffsetMin) * time.Minute, WireIsUTC: d.ClockWireUTC},
 	}, nil
 }
@@ -241,6 +242,13 @@ func (s *Service) SetDeviceError(id string, err error) {
 		msg = err.Error()
 	}
 	_, _ = s.db.Exec(`UPDATE devices SET last_error=? WHERE id=?`, msg, id)
+}
+
+// SetTLSPin records (or, with "", clears) the pinned certificate fingerprint.
+// Changing the host or HTTPS setting of a device must clear it too.
+func (s *Service) SetTLSPin(deviceID, fp string) error {
+	_, err := s.db.Exec(`UPDATE devices SET tls_pin=? WHERE id=?`, fp, deviceID)
+	return err
 }
 
 func (s *Service) SetDisplayName(cameraID, name string) error {

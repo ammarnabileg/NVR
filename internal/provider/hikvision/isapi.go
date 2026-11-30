@@ -17,7 +17,9 @@ package hikvision
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
+	"encoding/hex"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -35,6 +37,15 @@ import (
 type client struct {
 	base string
 	http *http.Client
+	seen string // fingerprint observed in the last TLS handshake
+}
+
+// errPinMismatch is returned when the device presents a different
+// certificate than the pinned one.
+type errPinMismatch struct{ got, want string }
+
+func (e *errPinMismatch) Error() string {
+	return fmt.Sprintf("device certificate changed: got sha256 %s, pinned %s", e.got, e.want)
 }
 
 func newClient(cfg provider.DeviceConfig) *client {
@@ -49,20 +60,36 @@ func newClient(cfg provider.DeviceConfig) *client {
 			port = 80
 		}
 	}
+	c := &client{}
+	pin := strings.ToLower(cfg.TLSPin)
 	base := &http.Transport{
 		DialContext:         (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
 		TLSHandshakeTimeout: 5 * time.Second,
-		// NVRs ship self-signed certificates. Pinning is a TODO for production.
-		TLSClientConfig:     &tls.Config{InsecureSkipVerify: cfg.HTTPS}, //nolint:gosec
+		// NVRs ship self-signed certificates: chain validation is replaced by
+		// pinning the leaf certificate (VerifyConnection runs on every handshake).
+		TLSClientConfig: &tls.Config{
+			InsecureSkipVerify: true, //nolint:gosec // see VerifyConnection
+			VerifyConnection: func(cs tls.ConnectionState) error {
+				if len(cs.PeerCertificates) == 0 {
+					return errors.New("no peer certificate")
+				}
+				sum := sha256.Sum256(cs.PeerCertificates[0].Raw)
+				fp := hex.EncodeToString(sum[:])
+				c.seen = fp
+				if pin != "" && fp != pin {
+					return &errPinMismatch{got: fp, want: pin}
+				}
+				return nil
+			},
+		},
 		MaxIdleConnsPerHost: 2,
 	}
-	return &client{
-		base: fmt.Sprintf("%s://%s", scheme, net.JoinHostPort(cfg.Host, fmt.Sprint(port))),
-		http: &http.Client{
-			Timeout:   90 * time.Second, // NVR record search on many HDDs can be slow; callers set tighter ctx deadlines
-			Transport: &digest.Transport{Username: cfg.Username, Password: cfg.Password, Transport: base},
-		},
+	c.base = fmt.Sprintf("%s://%s", scheme, net.JoinHostPort(cfg.Host, fmt.Sprint(port)))
+	c.http = &http.Client{
+		Timeout:   90 * time.Second, // NVR record search on many HDDs can be slow; callers set tighter ctx deadlines
+		Transport: &digest.Transport{Username: cfg.Username, Password: cfg.Password, Transport: base},
 	}
+	return c
 }
 
 // isapiStatus is the ResponseStatus body ISAPI returns on errors.
@@ -88,6 +115,10 @@ func (c *client) do(ctx context.Context, method, path string, body []byte, out a
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		var pm *errPinMismatch
+		if errors.As(err, &pm) {
+			return provider.Errorf(provider.KindSecurity, pm, "%s %s", method, path)
 		}
 		return provider.Errorf(provider.KindOffline, err, "%s %s", method, path)
 	}
