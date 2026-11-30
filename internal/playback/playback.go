@@ -76,8 +76,8 @@ type Options struct {
 	DriftGrace     time.Duration    // default 10s after a (re)load before drift is judged
 	ReseekCooldown time.Duration    // default 30s between drift re-seeks of one lane
 	Logf           func(format string, a ...any)
-	OpenTimeout    time.Duration    // default 15s
-	SearchTimeout  time.Duration    // default 60s (NVR search can be slow)
+	OpenTimeout    time.Duration // default 15s
+	SearchTimeout  time.Duration // default 60s (NVR search can be slow)
 	OnChange       func()
 }
 
