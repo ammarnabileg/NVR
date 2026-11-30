@@ -128,6 +128,10 @@ if (Test-Path $dll) {
     }
 }
 
+if (-not (Test-Path "$env:WINDIR\System32\vulkan-1.dll")) {
+    Write-Warning "vulkan-1.dll is missing: libmpv will not load. Install a GPU driver or the LunarG Vulkan Runtime (https://vulkan.lunarg.com/sdk/home)."
+}
+
 # ---------------------------------------------------------------- tests
 if (-not $SkipTests) {
     Step "Running automated tests"

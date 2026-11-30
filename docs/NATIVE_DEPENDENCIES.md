@@ -3,6 +3,7 @@
 | المكوّن | الملف | المعمارية | المصدر | إلزامي؟ |
 |---|---|---|---|---|
 | محرك الفيديو | `libmpv-2.dll` | Windows x64 | بناءات mpv الرسمية المشار إليها في https://mpv.io/installation/ (مثل حزمة `mpv-dev-x86_64-*` من shinchiro) | للعرض فقط. بدونها تعمل الإدارة |
+| Vulkan loader | `vulkan-1.dll` | Windows x64 (System32) | يأتي مع تعريف كرت الشاشة؛ على ويندوز سيرفر/بدون GPU: LunarG Vulkan Runtime من https://vulkan.lunarg.com/sdk/home | نعم لتحميل libmpv (ثبت ميدانيًا: بدونه يفشل التحميل بخطأ 126) |
 | Credential Manager | `advapi32.dll` | نظام | ويندوز | نعم (موجود دائمًا) |
 | Common Controls v6 | `comctl32.dll` | نظام | ويندوز (عبر الـManifest) | نعم |
 | GPU decode | D3D11 / DXVA2 | نظام + تعريف كرت الشاشة | ويندوز | لا (يرجع لفك برمجي) |

@@ -8,6 +8,7 @@ package ui
 import (
 	"fmt"
 	"log"
+	"os"
 	"syscall"
 	"time"
 	"unsafe"
@@ -94,7 +95,9 @@ func (a *App) Run() error {
 	if err != nil {
 		return err
 	}
-	fixTabHeader(a.tabs)
+	if os.Getenv("NVR_NO_TABFIX") == "" { // A/B switch for the RTL tab-header workaround
+		fixTabHeader(a.tabs)
+	}
 	a.dev.init()
 	a.lv.init()
 	a.pb.init()
@@ -222,6 +225,9 @@ func fixTabHeader(tw *walk.TabWidget) {
 	hw := win.HWND(h)
 	ex := win.GetWindowLong(hw, win.GWL_EXSTYLE)
 	win.SetWindowLong(hw, win.GWL_EXSTYLE, (ex&^win.WS_EX_LAYOUTRTL)|win.WS_EX_RTLREADING)
-	win.SetWindowPos(hw, 0, 0, 0, 0, 0, win.SWP_NOMOVE|win.SWP_NOSIZE|win.SWP_NOZORDER|win.SWP_FRAMECHANGED)
-	win.InvalidateRect(hw, nil, true)
+	// The tab control is a sibling of the pages: it must not paint over them.
+	st := win.GetWindowLong(hw, win.GWL_STYLE)
+	win.SetWindowLong(hw, win.GWL_STYLE, st|win.WS_CLIPSIBLINGS)
+	win.SetWindowPos(hw, win.HWND_BOTTOM, 0, 0, 0, 0, win.SWP_NOMOVE|win.SWP_NOSIZE|win.SWP_NOACTIVATE|win.SWP_FRAMECHANGED)
+	win.RedrawWindow(tw.Handle(), nil, 0, win.RDW_INVALIDATE|win.RDW_ERASE|win.RDW_ALLCHILDREN)
 }
