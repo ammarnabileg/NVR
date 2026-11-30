@@ -69,7 +69,11 @@ func (v *videoLayer) place(key string, x, y, w, h int, show bool) {
 	if vw == nil {
 		return
 	}
-	vw.rect = [4]int{x, y, w, h}
+	r := [4]int{x, y, w, h}
+	if vw.rect == r && vw.show == show {
+		return // unchanged: no SetWindowPos (each one makes mpv resize/redraw)
+	}
+	vw.rect = r
 	vw.show = show
 	v.apply(vw)
 }

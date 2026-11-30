@@ -315,7 +315,7 @@ async function livePoll() {
     h.append(el('span', null, s.devices + ' جهاز'));
     if (s.offline) { h.append(' · '); const x = el('span', null, s.offline + ' غير متصل'); x.style.color = 'var(--bad)'; h.append(x); }
   } catch (e) {}
-  liveRects(true);
+  liveRects();
 }
 function liveEnter() { live.active = true; liveGridBtns(); renderGrid(); liveApply(); loadGroups(); loadTree('ltree', $('#lq').value, c => { live.cells[live.sel] = c.ID; liveApply(); }); clearInterval(live.timer); live.timer = setInterval(livePoll, 700); }
 function liveLeave() { live.active = false; clearInterval(live.timer); api('live.leave').catch(() => {}); live.tiles = {}; }
@@ -353,7 +353,7 @@ function pbLayout() {
 $('#bOpen').onclick = async () => {
   if (!pb.chosen.length) return toast('اختر كاميرا واحدة على الأقل', true);
   pbLayout(); $('#bOpen').disabled = true;
-  try { await api('pb.open', {Cams: pb.chosen.map(c => c.ID), Date: $('#pdate').value, Time: $('#ptime').value}); pb.open = true; setTimeout(() => pbRects(true), 50); clearInterval(pb.timer); pb.timer = setInterval(pbPoll, 400); }
+  try { await api('pb.open', {Cams: pb.chosen.map(c => c.ID), Date: $('#pdate').value, Time: $('#ptime').value}); pb.open = true; setTimeout(() => pbRects(true), 50); clearInterval(pb.timer); pb.timer = setInterval(pbPoll, 500); }
   catch (e) { fail(e); }
   $('#bOpen').disabled = false;
 };
@@ -373,7 +373,7 @@ async function pbPoll() {
     r.textContent = st; r.style.color = cls === undefined ? 'var(--bad)' : '';
     v.textContent = l.code === 1 ? '' : l.code === 2 && l.next ? 'لا يوجد تسجيل الآن — يبدأ ' + hms(new Date(l.next)) : (l.err || l.state);
   });
-  drawTL(); pbRects(true);
+  drawTL(); pbRects();
 }
 function playIcon() { $('#bPlay').innerHTML = pb.playing ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>'; }
 playIcon();
