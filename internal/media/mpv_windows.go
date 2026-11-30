@@ -9,6 +9,8 @@ package media
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -20,7 +22,8 @@ import (
 )
 
 var (
-	dll            = syscall.NewLazyDLL("libmpv-2.dll")
+	dllPath        = mpvPath()
+	dll            = syscall.NewLazyDLL(dllPath)
 	pCreate        = dll.NewProc("mpv_create")
 	pInitialize    = dll.NewProc("mpv_initialize")
 	pSetOptStr     = dll.NewProc("mpv_set_option_string")
@@ -35,10 +38,24 @@ var (
 	pClientVersion = dll.NewProc("mpv_client_api_version")
 )
 
+// mpvPath loads libmpv by absolute path next to the executable: predictable
+// (no PATH / current-directory search) and safe against DLL planting.
+func mpvPath() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return "libmpv-2.dll"
+	}
+	return filepath.Join(filepath.Dir(exe), "libmpv-2.dll")
+}
+
 // Available reports whether libmpv-2.dll could be loaded.
 func Available() error {
 	if err := dll.Load(); err != nil {
-		return provider.Errorf(provider.KindNativeMissing, err, "libmpv-2.dll not found next to the executable")
+		if _, serr := os.Stat(dllPath); serr != nil {
+			return provider.Errorf(provider.KindNativeMissing, err, "file not found: %s", dllPath)
+		}
+		// file exists but Windows refused it: wrong architecture or a missing dependency
+		return provider.Errorf(provider.KindNativeMissing, err, "file exists but cannot be loaded (must be x64, non-v3 build): %s", dllPath)
 	}
 	return pClientVersion.Find()
 }
