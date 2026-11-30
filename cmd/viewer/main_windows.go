@@ -4,10 +4,14 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"log"
 	"os"
 	"path/filepath"
+	"runtime/debug"
+	"syscall"
+	"unsafe"
 
 	"github.com/ammarnabileg/nvr/internal/catalog"
 	"github.com/ammarnabileg/nvr/internal/credentials"
@@ -28,12 +32,14 @@ func main() {
 	if f, err := os.OpenFile(filepath.Join(dir, "viewer.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
 		log.SetOutput(diag.RedactingWriter{W: io.MultiWriter(f)})
 	}
+	defer crashGuard(dir)
+	log.Printf("starting NVR Viewer, data dir %s", dir)
 	if v := os.Getenv("NVR_HWDEC"); v != "" { // e.g. "no" to force software, "d3d11va"
 		media.HWDec = v
 	}
 	db, err := store.Open(filepath.Join(dir, "nvr.db"))
 	if err != nil {
-		log.Fatal(err)
+		fatal(dir, "database", err)
 	}
 	defer db.Close()
 	app := &ui.App{
@@ -42,7 +48,27 @@ func main() {
 		NewVideo: media.NewMPV,
 		MediaErr: media.Available(),
 	}
+	log.Printf("media engine: %v", app.MediaErr)
 	if err := app.Run(); err != nil {
-		log.Fatal(err)
+		fatal(dir, "ui", err)
 	}
+	log.Print("exited normally")
+}
+
+// The GUI build has no console: every failure must reach the log file and a
+// message box, otherwise the app just "doesn't open".
+func crashGuard(dir string) {
+	if r := recover(); r != nil {
+		fatal(dir, "panic", fmt.Errorf("%v\n%s", r, debug.Stack()))
+	}
+}
+
+func fatal(dir, what string, err error) {
+	msg := fmt.Sprintf("NVR Viewer failed (%s):\n%v\n\nLog: %s", what, err, filepath.Join(dir, "viewer.log"))
+	log.Print(msg)
+	_ = os.WriteFile(filepath.Join(dir, "crash.txt"), []byte(msg), 0o600)
+	t, _ := syscall.UTF16PtrFromString("NVR Viewer")
+	m, _ := syscall.UTF16PtrFromString(msg)
+	syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x10)
+	os.Exit(1)
 }
