@@ -20,6 +20,7 @@ import (
 	_ "github.com/ammarnabileg/nvr/internal/provider/hikvision" // registers the connector
 	"github.com/ammarnabileg/nvr/internal/store"
 	"github.com/ammarnabileg/nvr/internal/ui"
+	"github.com/ammarnabileg/nvr/internal/webui"
 )
 
 func main() {
@@ -42,6 +43,24 @@ func main() {
 		fatal(dir, "database", err)
 	}
 	defer db.Close()
+	if os.Getenv("NVR_CLASSIC_UI") == "" {
+		if err := webui.RuntimeAvailable(); err == nil {
+			wa := &webui.App{Cat: catalog.New(db, credentials.NewSystem()), Diag: diag.New(), NewVideo: media.NewMPV, DataDir: dir}
+			if os.Getenv("NVR_SKIP_MPV") != "" {
+				wa.MediaErr = fmt.Errorf("disabled by NVR_SKIP_MPV")
+			} else {
+				wa.MediaErr = media.Available()
+			}
+			log.Printf("ui: webview2; media engine: %v", wa.MediaErr)
+			if err := wa.Run(); err != nil {
+				fatal(dir, "webui", err)
+			}
+			log.Print("exited normally")
+			return
+		} else {
+			log.Printf("WebView2 runtime unavailable (%v): falling back to classic UI", err)
+		}
+	}
 	app := &ui.App{
 		Cat:      catalog.New(db, credentials.NewSystem()),
 		Diag:     diag.New(),

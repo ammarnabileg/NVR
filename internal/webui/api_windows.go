@@ -1,0 +1,574 @@
+//go:build windows
+
+package webui
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ammarnabileg/nvr/internal/catalog"
+	"github.com/ammarnabileg/nvr/internal/live"
+	"github.com/ammarnabileg/nvr/internal/media"
+	"github.com/ammarnabileg/nvr/internal/playback"
+	"github.com/ammarnabileg/nvr/internal/provider"
+)
+
+type rect struct {
+	I          int
+	X, Y, W, H int
+}
+
+func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
+	var args map[string]json.RawMessage
+	_ = json.Unmarshal(raw, &args)
+	str := func(k string) string { var s string; _ = json.Unmarshal(args[k], &s); return s }
+	num := func(k string) int { var n int; _ = json.Unmarshal(args[k], &n); return n }
+	ctx := func(d time.Duration) (context.Context, context.CancelFunc) {
+		return context.WithTimeout(context.Background(), d)
+	}
+
+	switch method {
+	case "init":
+		me := ""
+		if a.MediaErr != nil {
+			me = describe(a.MediaErr)
+		}
+		return map[string]any{"mediaErr": me, "grids": catalog.Grids}, nil
+
+	// ---- devices ----
+	case "devices":
+		ds, err := a.Cat.Devices()
+		if err != nil {
+			return nil, err
+		}
+		out := []map[string]any{}
+		for _, d := range ds {
+			out = append(out, map[string]any{"id": d.ID, "name": d.Name, "host": d.Host, "httpPort": d.HTTPPort,
+				"rtspPort": d.RTSPPort, "https": d.HTTPS, "username": d.Username, "clockAuto": d.ClockAuto,
+				"clockOffsetMin": d.ClockOffsetMin, "clockWireUTC": d.ClockWireUTC, "model": d.Model,
+				"firmware": d.Firmware, "lastSync": localTime(d.LastSync), "lastError": d.LastError})
+		}
+		return out, nil
+	case "saveDevice":
+		var in struct {
+			ID, Name, Host, Username, Password string
+			HTTPPort, RTSPPort, ClockOffsetMin int
+			HTTPS, ClockAuto, ClockWireUTC     bool
+		}
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return nil, err
+		}
+		d := catalog.Device{Vendor: "hikvision"}
+		if in.ID != "" {
+			old, err := a.Cat.Device(in.ID)
+			if err != nil {
+				return nil, err
+			}
+			d = old
+		}
+		if strings.TrimSpace(in.Name) == "" || strings.TrimSpace(in.Host) == "" || in.Username == "" || (in.ID == "" && in.Password == "") {
+			return nil, fmt.Errorf("الاسم والعنوان واسم المستخدم وكلمة المرور مطلوبة")
+		}
+		d.Name, d.Host, d.Username = strings.TrimSpace(in.Name), strings.TrimSpace(in.Host), in.Username
+		d.HTTPPort, d.RTSPPort, d.HTTPS = in.HTTPPort, in.RTSPPort, in.HTTPS
+		d.ClockAuto, d.ClockOffsetMin, d.ClockWireUTC = in.ClockAuto, in.ClockOffsetMin, in.ClockWireUTC
+		return d.ID, a.Cat.SaveDevice(&d, in.Password)
+	case "deleteDevice":
+		return nil, a.Cat.DeleteDevice(str("id"))
+	case "testDevice":
+		d, err := a.Cat.Device(str("id"))
+		if err != nil {
+			return nil, err
+		}
+		p, err := provider.Get(d.Vendor)
+		if err != nil {
+			return nil, err
+		}
+		cfg, err := a.Cat.Config(d)
+		if err != nil {
+			return nil, err
+		}
+		c, cancel := ctx(20 * time.Second)
+		defer cancel()
+		info, _, err := p.TestConnection(c, cfg)
+		if err != nil {
+			a.Cat.SetDeviceError(d.ID, err)
+			return nil, err
+		}
+		d.Model, d.Serial, d.Firmware, d.LastError = info.Model, info.Serial, info.Firmware, ""
+		_ = a.Cat.SaveDevice(&d, "")
+		return map[string]any{"model": info.Model, "serial": info.Serial, "firmware": info.Firmware,
+			"offset": info.UTCOffset.String()}, nil
+	case "syncDevice":
+		d, err := a.Cat.Device(str("id"))
+		if err != nil {
+			return nil, err
+		}
+		c, cancel := ctx(60 * time.Second)
+		defer cancel()
+		return a.Cat.Sync(c, d)
+
+	// ---- catalog ----
+	case "tree":
+		cs, err := a.Cat.Search(str("q"), 3000)
+		if err != nil {
+			return nil, err
+		}
+		type cam struct {
+			ID, Label, Channel string
+			Online, Available  bool
+		}
+		type dev struct {
+			ID, Name string
+			Cams     []cam
+		}
+		var out []*dev
+		idx := map[string]*dev{}
+		for _, c := range cs {
+			d := idx[c.DeviceID]
+			if d == nil {
+				d = &dev{ID: c.DeviceID, Name: c.DeviceName}
+				idx[c.DeviceID] = d
+				out = append(out, d)
+			}
+			d.Cams = append(d.Cams, cam{c.ID, c.Label(), c.ChannelKey, c.Online, c.Available})
+		}
+		return out, nil
+	case "renameCamera":
+		return nil, a.Cat.SetDisplayName(str("id"), str("name"))
+	case "groups":
+		gs, err := a.Cat.Groups()
+		if err != nil {
+			return nil, err
+		}
+		out := []map[string]any{}
+		for _, g := range gs {
+			cs, _ := a.Cat.GroupCameras(g.ID)
+			ids := []string{}
+			for _, c := range cs {
+				ids = append(ids, c.ID)
+			}
+			out = append(out, map[string]any{"id": g.ID, "name": g.Name, "cams": ids})
+		}
+		ls, err := a.Cat.Layouts()
+		if err != nil {
+			return nil, err
+		}
+		lo := []map[string]any{}
+		for _, l := range ls {
+			lo = append(lo, map[string]any{"id": l.ID, "name": l.Name, "grid": l.Grid, "cells": l.Cells})
+		}
+		return map[string]any{"groups": out, "layouts": lo}, nil
+	case "saveGroup":
+		var in struct {
+			Name string
+			Ids  []string
+		}
+		_ = json.Unmarshal(raw, &in)
+		_, err := a.Cat.SaveGroup(in.Name, in.Ids)
+		return nil, err
+	case "saveLayout":
+		var in struct {
+			Name  string
+			Grid  int
+			Cells map[int]string
+		}
+		_ = json.Unmarshal(raw, &in)
+		return nil, a.Cat.SaveLayout(&catalog.Layout{Name: in.Name, Grid: in.Grid, Cells: in.Cells})
+
+	// ---- live ----
+	case "live.apply":
+		var in struct {
+			Grid  int
+			Cells map[int]string
+			Zoom  int
+		}
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return nil, err
+		}
+		return nil, a.live.apply(in.Grid, in.Cells, in.Zoom)
+	case "live.rects":
+		var in struct{ Rects []rect }
+		_ = json.Unmarshal(raw, &in)
+		a.onUI(func() { a.live.place(in.Rects) })
+		return nil, nil
+	case "live.state":
+		return a.live.snapshot(), nil
+	case "live.leave":
+		a.live.close()
+		a.live = newLiveState(a)
+		return nil, nil
+	case "video.hidden":
+		var in struct{ Hidden bool }
+		_ = json.Unmarshal(raw, &in)
+		a.onUI(func() { a.video.setHidden(in.Hidden) })
+		return nil, nil
+
+	// ---- playback ----
+	case "pb.open":
+		var in struct {
+			Cams       []string
+			Date, Time string
+		}
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return nil, err
+		}
+		return a.pbOpen(in.Cams, in.Date, in.Time)
+	case "pb.rects":
+		var in struct{ Rects []rect }
+		_ = json.Unmarshal(raw, &in)
+		a.onUI(func() {
+			for _, r := range in.Rects {
+				a.video.place(fmt.Sprintf("pb:%d", r.I), r.X, r.Y, r.W, r.H, a.pbShow(r.I))
+			}
+		})
+		return nil, nil
+	case "pb.state":
+		return a.pbState(), nil
+	case "pb.seek":
+		var ms int64
+		_ = json.Unmarshal(args["t"], &ms)
+		if pb := a.coord(); pb != nil {
+			pb.Seek(time.UnixMilli(ms))
+		}
+		return nil, nil
+	case "pb.play":
+		if pb := a.coord(); pb != nil {
+			pb.Play()
+		}
+		return nil, nil
+	case "pb.pause":
+		if pb := a.coord(); pb != nil {
+			pb.Pause()
+		}
+		return nil, nil
+	case "pb.leave":
+		a.pbClose()
+		return nil, nil
+
+	case "diag":
+		names := map[string]string{}
+		if ds, err := a.Cat.Devices(); err == nil {
+			for _, d := range ds {
+				names[d.ID] = d.Name
+			}
+		}
+		rep := a.Diag.Report(func(id string) string {
+			if n := names[id]; n != "" {
+				return n
+			}
+			return id
+		})
+		eng := "libmpv (hwdec=" + media.HWDec + ")"
+		if a.MediaErr != nil {
+			eng = "غير متوفر — " + a.MediaErr.Error()
+		}
+		return "محرك الفيديو: " + eng + "\n" + strings.ReplaceAll(rep, "\r\n", "\n"), nil
+	}
+	_ = num
+	return nil, fmt.Errorf("unknown method %q", method)
+}
+
+func localTime(s string) string {
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return s
+	}
+	return t.Local().Format("2006-01-02 15:04")
+}
+
+// ---------------- live ----------------
+
+type tileInfo struct {
+	Cam   string `json:"cam"`
+	Label string `json:"label"`
+	Dev   string `json:"dev"`
+	State string `json:"state"` // idle|connecting|playing|retrying|failed
+	Msg   string `json:"msg"`
+}
+
+type liveState struct {
+	a     *App
+	mgr   *live.Manager
+	mu    sync.Mutex
+	tiles map[int]*tileInfo
+	bound map[int]bool
+	grid  int
+}
+
+func newLiveState(a *App) *liveState {
+	ls := &liveState{a: a, tiles: map[int]*tileInfo{}, bound: map[int]bool{}}
+	ls.mgr = live.New(a.Resolve, a.Diag, live.Options{PerDeviceConcurrency: 4, OnStatus: ls.onStatus})
+	return ls
+}
+
+func (ls *liveState) onStatus(s live.TileStatus) {
+	ls.mu.Lock()
+	t := ls.tiles[s.Tile]
+	if t == nil || t.Cam != s.CameraID && s.CameraID != "" {
+		ls.mu.Unlock()
+		return
+	}
+	t.State = [...]string{"idle", "connecting", "playing", "retrying", "failed"}[s.State]
+	t.Msg = ""
+	switch s.State {
+	case live.Connecting:
+		t.Msg = "جارٍ الاتصال…"
+	case live.Retrying:
+		t.Msg = fmt.Sprintf("انقطع البث — إعادة المحاولة (%d)", s.Attempt)
+	case live.Failed:
+		t.Msg = describe(s.Err)
+	}
+	playing := s.State == live.Playing
+	ls.mu.Unlock()
+	key := fmt.Sprintf("live:%d", s.Tile)
+	ls.a.w.Dispatch(func() { ls.a.video.setShow(key, playing) })
+}
+
+func (ls *liveState) apply(grid int, cells map[int]string, zoom int) error {
+	if ls.a.MediaErr != nil {
+		return ls.a.MediaErr
+	}
+	ls.mu.Lock()
+	old := ls.grid
+	ls.grid = grid
+	ls.mu.Unlock()
+	for i := grid; i < old; i++ { // shrink: free decoders/GPU
+		ls.unbind(i)
+	}
+	for i := 0; i < grid; i++ {
+		cam := cells[i]
+		ls.mu.Lock()
+		t := ls.tiles[i]
+		if t == nil {
+			t = &tileInfo{}
+			ls.tiles[i] = t
+		}
+		if t.Cam != cam {
+			t.Cam, t.State, t.Msg, t.Label, t.Dev = cam, "idle", "", "", ""
+			if c, err := ls.a.Cat.Camera(cam); err == nil {
+				t.Label, t.Dev = c.Label(), c.DeviceName
+			}
+		}
+		bound := ls.bound[i]
+		ls.mu.Unlock()
+		if cam == "" {
+			ls.mgr.Clear(i)
+			ls.a.w.Dispatch(func() { ls.a.video.setShow(fmt.Sprintf("live:%d", i), false) })
+			continue
+		}
+		if !bound {
+			var err error
+			var p media.Player
+			ls.a.onUI(func() {
+				var w *vwin
+				if w, err = ls.a.video.get(fmt.Sprintf("live:%d", i)); err == nil {
+					p = w.player
+				}
+			})
+			if err != nil {
+				return err
+			}
+			ls.mgr.Bind(i, p)
+			ls.mu.Lock()
+			ls.bound[i] = true
+			ls.mu.Unlock()
+		}
+		q := provider.SubStream
+		if zoom == i {
+			q = provider.MainStream
+		}
+		ls.mgr.Assign(i, cam, q)
+	}
+	return nil
+}
+
+func (ls *liveState) unbind(i int) {
+	ls.mgr.Unbind(i) // stops the session before the player is destroyed
+	ls.mu.Lock()
+	delete(ls.bound, i)
+	delete(ls.tiles, i)
+	ls.mu.Unlock()
+	ls.a.onUI(func() { ls.a.video.releaseKey(fmt.Sprintf("live:%d", i)) })
+}
+
+func (ls *liveState) place(rs []rect) {
+	for _, r := range rs {
+		ls.mu.Lock()
+		t := ls.tiles[r.I]
+		show := t != nil && t.State == "playing"
+		ls.mu.Unlock()
+		ls.a.video.place(fmt.Sprintf("live:%d", r.I), r.X, r.Y, r.W, r.H, show)
+	}
+}
+
+func (ls *liveState) snapshot() map[string]any {
+	ls.mu.Lock()
+	tiles := map[int]tileInfo{}
+	for i, t := range ls.tiles {
+		tiles[i] = *t
+	}
+	ls.mu.Unlock()
+	devs := ls.a.Diag.Devices()
+	online := 0
+	for _, d := range devs {
+		if d.Connected {
+			online++
+		}
+	}
+	all, _ := ls.a.Cat.Devices()
+	return map[string]any{"tiles": tiles, "devices": len(all), "offline": func() int {
+		n := 0
+		for _, d := range devs {
+			if !d.Connected {
+				n++
+			}
+		}
+		return n
+	}()}
+}
+
+func (ls *liveState) close() {
+	ls.mgr.Close()
+	ls.mu.Lock()
+	var idx []int
+	for i := range ls.bound {
+		idx = append(idx, i)
+	}
+	ls.bound = map[int]bool{}
+	ls.tiles = map[int]*tileInfo{}
+	ls.mu.Unlock()
+	ls.a.onUI(func() {
+		for _, i := range idx {
+			ls.a.video.releaseKey(fmt.Sprintf("live:%d", i))
+		}
+	})
+}
+
+// ---------------- playback ----------------
+
+func (a *App) coord() *playback.Coordinator {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.pb
+}
+
+func (a *App) pbClose() {
+	a.mu.Lock()
+	pb, n := a.pb, len(a.pbCams)
+	a.pb, a.pbCams = nil, nil
+	a.mu.Unlock()
+	if pb != nil {
+		pb.Close()
+	}
+	a.onUI(func() {
+		for i := 0; i < n; i++ {
+			a.video.releaseKey(fmt.Sprintf("pb:%d", i))
+		}
+	})
+}
+
+func (a *App) pbOpen(ids []string, date, clock string) (any, error) {
+	if a.MediaErr != nil {
+		return nil, a.MediaErr
+	}
+	if len(ids) == 0 || len(ids) > playback.MaxLanes {
+		return nil, fmt.Errorf("اختر من 1 إلى 8 كاميرات")
+	}
+	day, err := time.ParseInLocation("2006-01-02", date, time.Local)
+	if err != nil {
+		return nil, fmt.Errorf("تاريخ غير صحيح")
+	}
+	var off time.Duration
+	for _, f := range []string{"15:04:05", "15:04"} {
+		if t, e := time.Parse(f, strings.TrimSpace(clock)); e == nil {
+			off = time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute + time.Duration(t.Second())*time.Second
+			err = nil
+			break
+		} else {
+			err = e
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("صيغة الوقت غير صحيحة")
+	}
+	a.pbClose()
+	var cams []catalog.Camera
+	var specs []playback.LaneSpec
+	for i, id := range ids {
+		c, err := a.Cat.Camera(id)
+		if err != nil {
+			return nil, err
+		}
+		var p media.Player
+		a.onUI(func() {
+			var w *vwin
+			if w, err = a.video.get(fmt.Sprintf("pb:%d", i)); err == nil {
+				p = w.player
+			}
+		})
+		if err != nil {
+			return nil, err
+		}
+		cams = append(cams, c)
+		specs = append(specs, playback.LaneSpec{CameraID: id, Player: p})
+	}
+	pb := playback.New(a.Resolve, a.Diag, playback.Options{Logf: logf})
+	a.mu.Lock()
+	a.pb, a.pbCams = pb, cams
+	a.mu.Unlock()
+	from, to := day.Add(-time.Hour).UTC(), day.Add(25*time.Hour).UTC()
+	if err := pb.Load(specs, from, to); err != nil {
+		return nil, err
+	}
+	pb.SeekNow(day.Add(off))
+	pb.Play()
+	return map[string]any{"from": day.UnixMilli(), "to": day.Add(24 * time.Hour).UnixMilli()}, nil
+}
+
+func (a *App) pbShow(i int) bool {
+	pb := a.coord()
+	if pb == nil {
+		return false
+	}
+	ls := pb.Lanes()
+	return i < len(ls) && ls[i].State == playback.Playing
+}
+
+func (a *App) pbState() map[string]any {
+	pb := a.coord()
+	if pb == nil {
+		return map[string]any{"open": false}
+	}
+	a.mu.Lock()
+	cams := a.pbCams
+	a.mu.Unlock()
+	pb.Tick()
+	lanes := []map[string]any{}
+	for i, l := range pb.Lanes() {
+		segs := [][2]int64{}
+		for _, s := range l.Segments {
+			segs = append(segs, [2]int64{s.Start.UnixMilli(), s.End.UnixMilli()})
+		}
+		m := map[string]any{"state": l.State.String(), "code": int(l.State), "segs": segs,
+			"driftOK": l.DriftOK, "drift": l.Drift.Seconds()}
+		if i < len(cams) {
+			m["label"], m["dev"] = cams[i].Label(), cams[i].DeviceName
+		}
+		if !l.NextStart.IsZero() {
+			m["next"] = l.NextStart.UnixMilli()
+		}
+		if l.Err != nil {
+			m["err"] = describe(l.Err)
+		}
+		lanes = append(lanes, m)
+		key := fmt.Sprintf("pb:%d", i)
+		show := l.State == playback.Playing
+		a.w.Dispatch(func() { a.video.setShow(key, show) })
+	}
+	return map[string]any{"open": true, "now": pb.Now().UnixMilli(), "playing": pb.Playing(), "lanes": lanes}
+}

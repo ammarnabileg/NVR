@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>عارض أجهزة NVR</title>
+<style>
+:root{
+  --bg:#0e1014;--panel:#13161b;--bar:#15181e;--line:#242832;--line2:#2c313c;
+  --text:#e6e8ec;--muted:#a3a9b5;--dim:#7f8695;--accent:#7cc4ff;--accentBg:#233046;
+  --ok:#6fd08c;--warn:#f0c85a;--bad:#ff8a80;--rec:#3fa45b;--gap:#262a33;--btn:#2f6fb0;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font-family:"Segoe UI","Tahoma",sans-serif;font-size:14px;overflow:hidden;user-select:none}
+button,input,select{font-family:inherit;font-size:14px;color:var(--text)}
+button{cursor:pointer;height:34px;padding:0 14px;border-radius:7px;border:1px solid var(--line2);background:var(--bar)}
+button:hover{border-color:#3d4452}
+button.primary{background:var(--btn);border-color:var(--btn);color:#fff;font-weight:600}
+button.on{background:var(--accentBg);border-color:var(--accent)}
+button.icon{width:40px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+button:disabled{opacity:.45;cursor:default}
+input[type=text],input[type=search],input[type=password],input[type=number],input[type=date],input[type=time],select{
+  height:36px;border-radius:7px;border:1px solid var(--line2);background:var(--bg);padding:0 10px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
+.app{display:flex;flex-direction:column;height:100%}
+header{height:54px;flex:none;display:flex;align-items:center;gap:22px;padding:0 18px;background:var(--bar);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}
+nav{display:flex;gap:4px}
+nav button{border:none;background:transparent;color:var(--muted);height:36px}
+nav button.on{background:var(--accentBg);color:var(--text);font-weight:600}
+.hstat{margin-inline-start:auto;display:flex;gap:18px;align-items:center;color:var(--muted);font-size:13px}
+.clock{font-weight:600;color:var(--text);font-size:15px;direction:ltr}
+.view{flex:1;display:none;min-height:0}
+.view.on{display:flex}
+aside{width:310px;flex:none;background:var(--panel);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;gap:12px;padding:14px;min-height:0}
+.sec{font-size:12px;color:var(--muted)}
+main{flex:1;display:flex;flex-direction:column;gap:10px;padding:12px;min-width:0;min-height:0}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.grow{flex:1}
+.tree{flex:1;overflow:auto;min-height:0;font-size:13.5px;border-radius:7px}
+.tree .dev{display:flex;justify-content:space-between;padding:7px 9px;border-radius:6px;cursor:pointer;font-weight:600}
+.tree .dev:hover{background:#1a1e25}
+.tree .cam{padding:5px 26px 5px 9px;border-radius:6px;cursor:grab;color:#c9ced8;display:flex;gap:8px;align-items:center}
+.tree .cam:hover{background:#1a1e25}
+.tree .cam.sel{background:var(--accentBg)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--dim)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.list{display:flex;flex-direction:column;gap:3px;overflow:auto}
+.list .it{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:6px;background:#1a1e25;cursor:pointer}
+.list .it:hover{background:#20252e}
+.list .it small{color:var(--dim)}
+.grid{flex:1;display:grid;gap:4px;min-height:0}
+.tile{position:relative;background:#050607;border:1px solid #1c2028;border-radius:4px;overflow:hidden;display:flex;flex-direction:column;min-width:0;min-height:0}
+.tile.sel{border:2px solid var(--accent)}
+.tile.drop{border:2px dashed var(--accent)}
+.tile .th{height:26px;flex:none;display:flex;align-items:center;gap:8px;padding:0 8px;background:#1b1e25;font-size:12px;cursor:pointer;white-space:nowrap;overflow:hidden}
+.tile .th b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.tile .th span.r{margin-inline-start:auto;color:var(--dim)}
+.tile .vid{flex:1;position:relative;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:13px;text-align:center;padding:8px}
+.tile.zoom{grid-column:1/-1;grid-row:1/-1}
+.hide{display:none!important}
+.transport{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;flex:none}
+.bigtime{font-size:24px;font-weight:700;direction:ltr;letter-spacing:.5px}
+canvas#tl{width:100%;display:block;cursor:col-resize}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:5px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500;position:sticky;top:0;background:var(--bg)}
+tr.sel td{background:var(--accentBg)}
+tbody tr{cursor:pointer}tbody tr:hover td{background:#171a20}
+.scroll{overflow:auto;min-height:0}
+.err{color:var(--bad)}
+pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Consolas,monospace;font-size:12.5px;color:#c9ced8}
+.modalbg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:10}
+.modal{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:20px;width:520px;max-width:92vw;display:flex;flex-direction:column;gap:12px}
+.modal h3{margin:0;font-size:17px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1f242d;border:1px solid var(--line2);padding:10px 16px;border-radius:8px;z-index:20;max-width:80vw}
+.toast.bad{border-color:var(--bad)}
+.banner{background:#3a2a12;border:1px solid #6b4c1a;color:#ffd99a;padding:8px 12px;border-radius:7px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7cc4ff" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg>
+    غرفة المراقبة
+  </div>
+  <nav>
+    <button data-v="live" class="on">اللايف</button>
+    <button data-v="pb">المراجعة</button>
+    <button data-v="dev">الأجهزة</button>
+    <button data-v="diag">التشخيص</button>
+  </nav>
+  <div class="hstat"><span id="hdev"></span><span class="clock" id="hclock"></span></div>
+</header>
+
+<!-- LIVE -->
+<section class="view on" id="v-live">
+  <aside>
+    <div id="mediaBanner" class="banner hide"></div>
+    <label class="f">بحث<input type="search" id="lq" placeholder="كاميرا، جهاز أو مجموعة"></label>
+    <div class="sec">المجموعات والتوزيعات المحفوظة</div>
+    <div class="list" id="lgroups" style="max-height:170px"></div>
+    <div class="sec">الأجهزة — اسحب كاميرا إلى مربع، أو نقر مزدوج لوضعها في المربع المحدد</div>
+    <div class="tree" id="ltree"></div>
+  </aside>
+  <main>
+    <div class="row">
+      <span class="sec">التوزيع</span>
+      <span id="gridBtns" class="row"></span>
+      <span class="grow"></span>
+      <button id="bClear">تفريغ المربع</button>
+      <button id="bZoom">تكبير المربع</button>
+      <button id="bSaveLayout">حفظ التوزيع</button>
+      <button id="bSaveGroup">حفظ كمجموعة</button>
+    </div>
+    <div class="grid" id="lgrid"></div>
+  </main>
+</section>
+
+<!-- PLAYBACK -->
+<section class="view" id="v-pb">
+  <aside>
+    <div class="two">
+      <label class="f">التاريخ<input type="date" id="pdate"></label>
+      <label class="f">الوقت<input type="time" id="ptime" step="1" value="10:15:00"></label>
+    </div>
+    <div class="sec" id="pcount">الكاميرات المختارة (0 من 8)</div>
+    <div class="list" id="pchosen" style="max-height:220px"></div>
+    <label class="f">إضافة كاميرا — نقر مزدوج<input type="search" id="pq" placeholder="بحث"></label>
+    <div class="tree" id="ptree"></div>
+    <button class="primary" id="bOpen" style="height:44px">فتح المراجعة</button>
+  </aside>
+  <main>
+    <div class="grid" id="pgrid"></div>
+    <div class="transport">
+      <div class="row">
+        <button class="icon" id="bBack" aria-label="رجوع 30 ثانية" title="−30 ثانية"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 6l6 6-6 6"/><path d="M5 6l6 6-6 6"/></svg></button>
+        <button class="icon primary" id="bPlay" aria-label="تشغيل/إيقاف" style="width:52px"></button>
+        <button class="icon" id="bFwd" aria-label="تقديم 30 ثانية" title="+30 ثانية"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 6l-6 6 6 6"/><path d="M19 6l-6 6 6 6"/></svg></button>
+        <span class="bigtime" id="ptimeBig">--:--:--</span>
+        <span class="sec" id="pdateBig"></span>
+        <span class="grow"></span>
+        <span id="spanBtns" class="row"></span>
+      </div>
+      <canvas id="tl" height="10"></canvas>
+      <div class="legend"><span><i style="background:var(--rec)"></i>تسجيل متاح</span><span><i style="background:var(--gap)"></i>لا يوجد تسجيل</span><span><i style="background:#ff5c5c"></i>المؤشر المشترك — اسحب للانتقال</span></div>
+    </div>
+  </main>
+</section>
+
+<!-- DEVICES -->
+<section class="view" id="v-dev">
+  <aside>
+    <div class="row"><button class="primary grow" id="bAddDev">+ إضافة جهاز</button></div>
+    <div class="sec">الأجهزة</div>
+    <div class="list grow" id="dlist"></div>
+  </aside>
+  <main>
+    <div class="row" id="dhead"></div>
+    <div class="row">
+      <input type="search" id="dq" placeholder="بحث في كاميرات الجهاز" style="width:280px">
+      <span class="grow"></span>
+      <button id="bRename">اسم عرض…</button>
+      <button id="bGroupSel">مجموعة من المحدد…</button>
+    </div>
+    <div class="scroll grow"><table><thead><tr><th style="width:30px"></th><th>الكاميرا</th><th>القناة</th><th>الحالة</th></tr></thead><tbody id="dcams"></tbody></table></div>
+  </main>
+</section>
+
+<!-- DIAG -->
+<section class="view" id="v-diag">
+  <main><div class="scroll grow" style="background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px"><pre id="diagText"></pre></div></main>
+</section>
+</div>
+
+<script>
+"use strict";
+// ---------- bridge ----------
+const pend = {}; let seq = 1;
+window.__reply = (id, r) => { const p = pend[id]; if (!p) return; delete pend[id]; r.ok ? p.res(r.data) : p.rej(r); };
+function api(m, a) { return new Promise((res, rej) => { const id = seq++; pend[id] = {res, rej}; window.__api(m, a || {}, id); }); }
+const $ = s => document.querySelector(s);
+const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+function toast(msg, bad) { const t = el('div', 'toast' + (bad ? ' bad' : ''), msg); document.body.appendChild(t); setTimeout(() => t.remove(), bad ? 6000 : 3000); }
+const fail = e => toast(e && e.error ? e.error : String(e), true);
+const pad = n => String(n).padStart(2, '0');
+const hms = d => pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+
+// ---------- modal (videos are native windows: hide them while open) ----------
+function modal(title, body, buttons) {
+  return new Promise(resolve => {
+    api('video.hidden', {Hidden: true});
+    const bg = el('div', 'modalbg'), m = el('div', 'modal');
+    m.appendChild(el('h3', null, title)); m.appendChild(body);
+    const row = el('div', 'row'); row.style.justifyContent = 'flex-start';
+    const close = v => { bg.remove(); api('video.hidden', {Hidden: false}); resolve(v); };
+    for (const [label, val, primary] of buttons) { const b = el('button', primary ? 'primary' : '', label); b.onclick = () => close(typeof val === 'function' ? val() : val); row.appendChild(b); }
+    m.appendChild(row); bg.appendChild(m); document.body.appendChild(bg);
+    const f = m.querySelector('input'); if (f) f.focus();
+  });
+}
+async function promptText(title, value) {
+  const i = el('input'); i.type = 'text'; i.value = value || '';
+  return modal(title, i, [['موافق', () => i.value, true], ['إلغاء', null]]);
+}
+
+// ---------- header / nav ----------
+let view = 'live';
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+function show(v) {
+  if (v === view) return;
+  if (view === 'live') liveLeave();
+  if (view === 'pb') pbLeave();
+  view = v;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  if (v === 'live') liveEnter();
+  if (v === 'dev') devLoad();
+  if (v === 'diag') diagLoad();
+  if (v === 'pb') loadTree('ptree', $('#pq').value, pbTreeCam);
+}
+setInterval(() => { const d = new Date(); $('#hclock').textContent = ymd(d) + '  ' + hms(d); }, 1000);
+
+// ---------- camera tree (shared) ----------
+async function loadTree(id, q, onCam) {
+  let devs; try { devs = await api('tree', {q}); } catch (e) { return fail(e); }
+  const box = $('#' + id); box.textContent = '';
+  if (!devs || !devs.length) { box.appendChild(el('div', 'sec', 'لا توجد كاميرات. أضف جهازًا من شاشة الأجهزة.')); return; }
+  for (const d of devs) {
+    const h = el('div', 'dev'); h.appendChild(el('span', null, '▾ ' + d.Name)); h.appendChild(el('small', null, String(d.Cams.length)));
+    const wrap = el('div'); h.onclick = () => { wrap.classList.toggle('hide'); h.firstChild.textContent = (wrap.classList.contains('hide') ? '▸ ' : '▾ ') + d.Name; };
+    if (!q && devs.length > 1) { wrap.classList.add('hide'); h.firstChild.textContent = '▸ ' + d.Name; }
+    for (const c of d.Cams) {
+      const r = el('div', 'cam'); r.draggable = true;
+      const dot = el('span', 'dot ' + (!c.Available ? 'bad' : c.Online ? 'ok' : 'warn'));
+      r.appendChild(dot); r.appendChild(el('span', null, c.Label));
+      r.ondragstart = ev => ev.dataTransfer.setData('text/cam', c.ID);
+      r.onclick = () => { box.querySelectorAll('.cam.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel'); };
+      r.ondblclick = () => onCam(c);
+      wrap.appendChild(r);
+    }
+    box.appendChild(h); box.appendChild(wrap);
+  }
+}
+let tq; const debounce = (f) => { clearTimeout(tq); tq = setTimeout(f, 250); };
+
+// ---------- LIVE ----------
+const live = {grid: 16, cells: {}, sel: 0, zoom: -1, active: false, timer: null, tiles: {}};
+const GRIDS = [1, 4, 9, 16, 25, 36, 64];
+function liveGridBtns() {
+  const b = $('#gridBtns'); b.textContent = '';
+  for (const g of GRIDS) { const x = el('button', g === live.grid ? 'on' : '', String(g)); x.style.width = '42px'; x.style.padding = 0; x.onclick = () => setGrid(g); b.appendChild(x); }
+}
+function setGrid(g) { live.grid = g; live.zoom = -1; liveGridBtns(); renderGrid(); liveApply(); }
+function renderGrid() {
+  const g = $('#lgrid'), n = live.grid, c = Math.sqrt(n);
+  g.style.gridTemplateColumns = `repeat(${c},minmax(0,1fr))`; g.style.gridTemplateRows = `repeat(${c},minmax(0,1fr))`;
+  g.textContent = '';
+  for (let i = 0; i < n; i++) {
+    const t = el('div', 'tile'); t.dataset.i = i;
+    if (i === live.sel) t.classList.add('sel');
+    if (live.zoom >= 0) { if (i === live.zoom) t.classList.add('zoom'); else t.classList.add('hide'); }
+    const th = el('div', 'th'); th.innerHTML = '<span class="dot"></span><b></b><span class="r"></span>';
+    const v = el('div', 'vid');
+    t.append(th, v);
+    t.onclick = () => { live.sel = i; g.querySelectorAll('.tile.sel').forEach(x => x.classList.remove('sel')); t.classList.add('sel'); };
+    th.ondblclick = () => toggleZoom(i);
+    t.ondragover = e => { e.preventDefault(); t.classList.add('drop'); };
+    t.ondragleave = () => t.classList.remove('drop');
+    t.ondrop = e => { e.preventDefault(); t.classList.remove('drop'); const id = e.dataTransfer.getData('text/cam'); if (id) { live.cells[i] = id; liveApply(); } };
+    g.appendChild(t);
+  }
+  paintTiles(); setTimeout(liveRects, 30);
+}
+function paintTiles() {
+  document.querySelectorAll('#lgrid .tile').forEach(t => {
+    const i = +t.dataset.i, s = live.tiles[i] || {}, cam = live.cells[i];
+    const dot = t.querySelector('.dot'), b = t.querySelector('b'), r = t.querySelector('.r'), v = t.querySelector('.vid');
+    b.textContent = (i + 1) + '  ' + (cam ? (s.label || '…') : '');
+    r.textContent = cam ? (s.dev || '') : '';
+    dot.className = 'dot ' + ({playing: 'ok', connecting: 'warn', retrying: 'warn', failed: 'bad'}[s.state] || '');
+    v.textContent = !cam ? 'اسحب كاميرا هنا' : (s.msg || (s.state === 'playing' ? '' : 'جارٍ الاتصال…'));
+    v.style.color = s.state === 'failed' ? 'var(--bad)' : s.state === 'retrying' ? 'var(--warn)' : '';
+  });
+}
+function rectsOf(sel) {
+  const k = window.devicePixelRatio || 1, out = [];
+  document.querySelectorAll(sel).forEach(t => {
+    const v = t.querySelector('.vid'), r = v.getBoundingClientRect(), hidden = t.classList.contains('hide') || r.width < 2;
+    out.push({I: +t.dataset.i, X: Math.round(r.left * k), Y: Math.round(r.top * k), W: hidden ? 0 : Math.round(r.width * k), H: hidden ? 0 : Math.round(r.height * k)});
+  });
+  return out;
+}
+let lastLR = '';
+function liveRects(force) { if (!live.active) return; const r = rectsOf('#lgrid .tile'), s = JSON.stringify(r); if (s !== lastLR || force) { lastLR = s; api('live.rects', {Rects: r}).catch(() => {}); } }
+async function liveApply() {
+  paintTiles();
+  if (!live.active) return;
+  try { await api('live.apply', {Grid: live.grid, Cells: live.cells, Zoom: live.zoom}); } catch (e) { fail(e); }
+  liveRects(true);
+}
+function toggleZoom(i) { live.zoom = live.zoom === i ? -1 : i; renderGrid(); liveApply(); }
+async function livePoll() {
+  if (!live.active) return;
+  try {
+    const s = await api('live.state');
+    live.tiles = s.tiles || {}; paintTiles();
+    $('#hdev').innerHTML = ''; const h = $('#hdev');
+    h.append(el('span', null, s.devices + ' جهاز'));
+    if (s.offline) { h.append(' · '); const x = el('span', null, s.offline + ' غير متصل'); x.style.color = 'var(--bad)'; h.append(x); }
+  } catch (e) {}
+  liveRects(true);
+}
+function liveEnter() { live.active = true; liveGridBtns(); renderGrid(); liveApply(); loadGroups(); loadTree('ltree', $('#lq').value, c => { live.cells[live.sel] = c.ID; liveApply(); }); clearInterval(live.timer); live.timer = setInterval(livePoll, 700); }
+function liveLeave() { live.active = false; clearInterval(live.timer); api('live.leave').catch(() => {}); live.tiles = {}; }
+async function loadGroups() {
+  let r; try { r = await api('groups'); } catch (e) { return; }
+  const box = $('#lgroups'); box.textContent = '';
+  for (const g of r.groups) { const it = el('div', 'it'); it.append(el('span', null, g.name), el('small', null, 'مجموعة · ' + g.cams.length)); it.onclick = () => { const n = GRIDS.find(x => x >= g.cams.length) || 64; live.cells = {}; g.cams.slice(0, n).forEach((id, i) => live.cells[i] = id); setGrid(n); }; box.appendChild(it); }
+  for (const l of r.layouts) { const it = el('div', 'it'); it.append(el('span', null, l.name), el('small', null, 'توزيع · ' + l.grid)); it.onclick = () => { live.cells = {}; for (const k in l.cells) live.cells[k] = l.cells[k]; setGrid(l.grid); }; box.appendChild(it); }
+  if (!box.children.length) box.appendChild(el('div', 'sec', 'لا توجد مجموعات بعد'));
+}
+$('#lq').oninput = () => debounce(() => loadTree('ltree', $('#lq').value, c => { live.cells[live.sel] = c.ID; liveApply(); }));
+$('#bClear').onclick = () => { delete live.cells[live.sel]; liveApply(); };
+$('#bZoom').onclick = () => toggleZoom(live.sel);
+$('#bSaveLayout').onclick = async () => { const n = await promptText('اسم التوزيع'); if (!n) return; try { await api('saveLayout', {Name: n, Grid: live.grid, Cells: live.cells}); toast('تم حفظ التوزيع'); loadGroups(); } catch (e) { fail(e); } };
+$('#bSaveGroup').onclick = async () => { const ids = Object.keys(live.cells).sort((a, b) => a - b).map(k => live.cells[k]); if (!ids.length) return toast('لا توجد كاميرات في الشبكة', true); const n = await promptText('اسم المجموعة'); if (!n) return; try { await api('saveGroup', {Name: n, Ids: ids}); toast('تم حفظ المجموعة'); loadGroups(); } catch (e) { fail(e); } };
+new ResizeObserver(() => { liveRects(); pbRects(); drawTL(); }).observe(document.body);
+
+// ---------- PLAYBACK ----------
+const pb = {chosen: [], open: false, timer: null, state: null, span: 3600e3, drag: false, playing: false};
+$('#pdate').value = ymd(new Date());
+function pbTreeCam(c) { if (pb.chosen.length >= 8 || pb.chosen.find(x => x.ID === c.ID)) return; pb.chosen.push(c); pbChosen(); }
+function pbChosen() {
+  const box = $('#pchosen'); box.textContent = '';
+  pb.chosen.forEach((c, i) => { const it = el('div', 'it'); it.append(el('span', null, c.Label), el('small', null, '✕ إزالة')); it.onclick = () => { pb.chosen.splice(i, 1); pbChosen(); }; box.appendChild(it); });
+  $('#pcount').textContent = `الكاميرات المختارة (${pb.chosen.length} من 8)`;
+}
+$('#pq').oninput = () => debounce(() => loadTree('ptree', $('#pq').value, pbTreeCam));
+function pbLayout() {
+  const n = pb.chosen.length, g = $('#pgrid');
+  const [c, r] = n <= 1 ? [1, 1] : n === 2 ? [2, 1] : n <= 4 ? [2, 2] : [4, 2];
+  g.style.gridTemplateColumns = `repeat(${c},minmax(0,1fr))`; g.style.gridTemplateRows = `repeat(${r},minmax(0,1fr))`;
+  g.textContent = '';
+  pb.chosen.forEach((cam, i) => { const t = el('div', 'tile'); t.dataset.i = i; const th = el('div', 'th'); th.innerHTML = '<span class="dot"></span><b></b><span class="r"></span>'; th.querySelector('b').textContent = cam.Label; t.append(th, el('div', 'vid', 'جارٍ التحميل…')); g.appendChild(t); });
+}
+$('#bOpen').onclick = async () => {
+  if (!pb.chosen.length) return toast('اختر كاميرا واحدة على الأقل', true);
+  pbLayout(); $('#bOpen').disabled = true;
+  try { await api('pb.open', {Cams: pb.chosen.map(c => c.ID), Date: $('#pdate').value, Time: $('#ptime').value}); pb.open = true; setTimeout(() => pbRects(true), 50); clearInterval(pb.timer); pb.timer = setInterval(pbPoll, 400); }
+  catch (e) { fail(e); }
+  $('#bOpen').disabled = false;
+};
+let lastPR = '';
+function pbRects(force) { if (!pb.open || view !== 'pb') return; const r = rectsOf('#pgrid .tile'), s = JSON.stringify(r); if (s !== lastPR || force) { lastPR = s; api('pb.rects', {Rects: r}).catch(() => {}); } }
+async function pbPoll() {
+  if (!pb.open) return;
+  try { pb.state = await api('pb.state'); } catch (e) { return; }
+  const s = pb.state; if (!s.open) return;
+  pb.playing = s.playing; playIcon();
+  const now = new Date(s.now); $('#ptimeBig').textContent = hms(now); $('#pdateBig').textContent = ymd(now);
+  document.querySelectorAll('#pgrid .tile').forEach(t => {
+    const l = s.lanes[+t.dataset.i]; if (!l) return;
+    const dot = t.querySelector('.dot'), r = t.querySelector('.r'), v = t.querySelector('.vid');
+    const cls = {1: 'ok', 0: 'warn', 2: 'warn', 3: ''}[l.code]; dot.className = 'dot ' + (cls === undefined ? 'bad' : cls);
+    let st = l.state; if (l.code === 1 && l.driftOK) st += ' · انحراف ' + l.drift.toFixed(1) + 'ث';
+    r.textContent = st; r.style.color = cls === undefined ? 'var(--bad)' : '';
+    v.textContent = l.code === 1 ? '' : l.code === 2 && l.next ? 'لا يوجد تسجيل الآن — يبدأ ' + hms(new Date(l.next)) : (l.err || l.state);
+  });
+  drawTL(); pbRects(true);
+}
+function playIcon() { $('#bPlay').innerHTML = pb.playing ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>'; }
+playIcon();
+$('#bPlay').onclick = () => api(pb.playing ? 'pb.pause' : 'pb.play');
+$('#bBack').onclick = () => pb.state && api('pb.seek', {t: pb.state.now - 30e3});
+$('#bFwd').onclick = () => pb.state && api('pb.seek', {t: pb.state.now + 30e3});
+(() => { const b = $('#spanBtns'); for (const [l, v] of [['24س', 864e5], ['6س', 216e5], ['ساعة', 36e5], ['15د', 9e5]]) { const x = el('button', v === pb.span ? 'on' : '', l); x.onclick = () => { pb.span = v; b.querySelectorAll('button').forEach(y => y.classList.toggle('on', y === x)); drawTL(); }; b.appendChild(x); } })();
+const LBL = 180;
+function tlWindow() { const s = pb.state; const c = s ? s.now : Date.now(); return [c - pb.span / 2, c + pb.span / 2]; }
+function drawTL() {
+  const cv = $('#tl'), s = pb.state, n = s && s.lanes ? s.lanes.length : 0, k = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = 24 + Math.max(n, 1) * 24;
+  cv.style.height = H + 'px'; cv.width = W * k; cv.height = H * k;
+  const g = cv.getContext('2d'); g.scale(k, k); g.clearRect(0, 0, W, H);
+  if (!s || !s.open) { g.fillStyle = '#7f8695'; g.font = '13px Segoe UI'; g.fillText('اختر الكاميرات والوقت ثم «فتح المراجعة»', 10, 30); return; }
+  const [a, b] = tlWindow(), x = t => LBL + (W - LBL - 8) * (t - a) / (b - a);
+  g.font = '11px Segoe UI'; g.fillStyle = '#7f8695';
+  const step = pb.span > 36e6 ? 36e5 * 2 : pb.span > 36e5 ? 36e5 : 9e5;
+  for (let t = Math.ceil(a / step) * step; t < b; t += step) { const d = new Date(t); g.fillText(pad(d.getHours()) + ':' + pad(d.getMinutes()), x(t) - 14, 12); g.fillStyle = '#20242c'; g.fillRect(x(t), 16, 1, H); g.fillStyle = '#7f8695'; }
+  s.lanes.forEach((l, i) => {
+    const y = 22 + i * 24;
+    g.fillStyle = '#c9ced8'; g.font = '12px Segoe UI'; g.textAlign = 'right'; g.fillText((l.label || '').slice(0, 24), LBL - 10, y + 13); g.textAlign = 'left';
+    g.fillStyle = '#262a33'; g.fillRect(LBL, y, W - LBL - 8, 18);
+    g.fillStyle = '#3fa45b';
+    for (const [s0, e0] of l.segs) { if (e0 < a || s0 > b) continue; const x0 = x(Math.max(s0, a)), x1 = x(Math.min(e0, b)); g.fillRect(x0, y, Math.max(1, x1 - x0), 18); }
+  });
+  const cx = x(s.now); g.fillStyle = '#ff5c5c'; g.fillRect(cx - 1, 14, 2, H);
+}
+const cvs = $('#tl');
+function seekAt(e) { if (!pb.state) return; const r = cvs.getBoundingClientRect(), [a, b] = tlWindow(); const f = Math.min(1, Math.max(0, (e.clientX - r.left - LBL) / (r.width - LBL - 8))); const t = a + f * (b - a); pb.state.now = t; drawTL(); api('pb.seek', {t: Math.round(t)}); }
+cvs.onmousedown = e => { pb.drag = true; seekAt(e); };
+window.addEventListener('mousemove', e => { if (pb.drag) seekAt(e); });
+window.addEventListener('mouseup', () => pb.drag = false);
+function pbLeave() { if (!pb.open) return; pb.open = false; clearInterval(pb.timer); api('pb.leave').catch(() => {}); pb.state = null; $('#pgrid').textContent = ''; drawTL(); }
+
+// ---------- DEVICES ----------
+const dv = {list: [], sel: null, cams: [], q: ''};
+async function devLoad() {
+  try { dv.list = await api('devices'); } catch (e) { return fail(e); }
+  const box = $('#dlist'); box.textContent = '';
+  if (!dv.list.length) box.appendChild(el('div', 'sec', 'لا توجد أجهزة. ابدأ بـ «إضافة جهاز».'));
+  for (const d of dv.list) {
+    const it = el('div', 'it'); const l = el('div'); l.append(el('div', null, d.name), el('small', null, d.host + (d.model ? ' · ' + d.model : '')));
+    it.append(l, el('span', 'dot ' + (d.lastError ? 'bad' : d.lastSync ? 'ok' : '')));
+    if (dv.sel && dv.sel.id === d.id) it.style.background = 'var(--accentBg)';
+    it.onclick = () => { dv.sel = d; devLoad(); };
+    box.appendChild(it);
+  }
+  if (dv.sel) dv.sel = dv.list.find(d => d.id === dv.sel.id) || null;
+  devHead(); devCams();
+}
+function devHead() {
+  const h = $('#dhead'); h.textContent = '';
+  const d = dv.sel; if (!d) { h.appendChild(el('div', 'sec', 'اختر جهازًا من القائمة')); return; }
+  const info = el('div', 'grow'); const t = el('div', null, d.name); t.style.fontSize = '18px'; t.style.fontWeight = '700';
+  info.append(t, el('div', 'sec', [d.host, d.model, d.firmware, d.lastSync ? 'آخر مزامنة ' + d.lastSync : 'لم تتم المزامنة'].filter(Boolean).join(' · ')));
+  if (d.lastError) info.append(el('div', 'err', d.lastError));
+  const mk = (l, f, p) => { const b = el('button', p ? 'primary' : '', l); b.onclick = async () => { b.disabled = true; try { await f(); } catch (e) { fail(e); } b.disabled = false; }; return b; };
+  h.append(info,
+    mk('اختبار الاتصال', async () => { const r = await api('testDevice', {id: d.id}); toast(`متصل · ${r.model} · ${r.firmware} · فرق التوقيت ${r.offset}`); devLoad(); }),
+    mk('جلب / مزامنة القنوات', async () => { const r = await api('syncDevice', {id: d.id}); toast(`جديدة ${r.Added} · محدّثة ${r.Updated} · غير متاحة ${r.MarkedUnavailable}`); devLoad(); }, true),
+    mk('تعديل', () => devForm(d)),
+    mk('حذف', async () => { const ok = await modal('حذف ' + d.name + '؟', el('div', 'sec', 'سيُحذف الجهاز وكل قنواته من الدليل. التسجيلات على الجهاز لا تتأثر.'), [['حذف', true, true], ['إلغاء', false]]); if (ok) { await api('deleteDevice', {id: d.id}); dv.sel = null; devLoad(); } }));
+}
+async function devCams() {
+  const tb = $('#dcams'); tb.textContent = ''; if (!dv.sel) return;
+  let devs; try { devs = await api('tree', {q: dv.q}); } catch (e) { return; }
+  const d = (devs || []).find(x => x.ID === dv.sel.id); dv.cams = d ? d.Cams : [];
+  for (const c of dv.cams) {
+    const tr = el('tr'); const cb = el('input'); cb.type = 'checkbox'; cb.dataset.id = c.ID; cb.onclick = e => e.stopPropagation();
+    const td0 = el('td'); td0.appendChild(cb);
+    tr.append(td0, el('td', null, c.Label), el('td', null, c.Channel), el('td', null, !c.Available ? 'غير متاحة (اختفت من الجهاز)' : c.Online ? 'متاحة' : 'غير متصلة'));
+    tr.onclick = () => { tb.querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); tr.classList.add('sel'); dv.cur = c; };
+    tb.appendChild(tr);
+  }
+}
+$('#dq').oninput = () => { dv.q = $('#dq').value; debounce(devCams); };
+$('#bRename').onclick = async () => { if (!dv.cur) return toast('اختر كاميرا', true); const n = await promptText('اسم العرض (فارغ = اسم الجهاز)', dv.cur.Label); if (n === null) return; try { await api('renameCamera', {id: dv.cur.ID, name: n}); devCams(); } catch (e) { fail(e); } };
+$('#bGroupSel').onclick = async () => { const ids = [...document.querySelectorAll('#dcams input:checked')].map(x => x.dataset.id); if (!ids.length) return toast('حدّد كاميرات بعلامة الاختيار', true); const n = await promptText('اسم المجموعة'); if (!n) return; try { await api('saveGroup', {Name: n, Ids: ids}); toast('تم حفظ المجموعة (' + ids.length + ')'); } catch (e) { fail(e); } };
+$('#bAddDev').onclick = () => devForm(null);
+async function devForm(d) {
+  d = d || {httpPort: 80, rtspPort: 554, clockAuto: true, clockOffsetMin: 180};
+  const f = el('div'); f.style.display = 'flex'; f.style.flexDirection = 'column'; f.style.gap = '10px';
+  const inp = (label, key, type, val) => { const l = el('label', 'f', label); const i = el('input'); i.type = type || 'text'; if (type === 'checkbox') { i.checked = !!val; l.style.flexDirection = 'row'; l.style.alignItems = 'center'; i.style.width = 'auto'; } else i.value = val ?? ''; i.dataset.k = key; l.appendChild(i); return l; };
+  const two = (a, b) => { const g = el('div', 'two'); g.append(a, b); return g; };
+  f.append(inp('اسم وصفي (مثال: الشهداء — NVR1)', 'Name', 'text', d.name),
+    two(inp('IP / Hostname', 'Host', 'text', d.host), inp('اسم المستخدم', 'Username', 'text', d.username)),
+    inp(d.id ? 'كلمة المرور (فارغة = بدون تغيير)' : 'كلمة المرور', 'Password', 'password', ''),
+    two(inp('منفذ HTTP (ISAPI)', 'HTTPPort', 'number', d.httpPort), inp('منفذ RTSP', 'RTSPPort', 'number', d.rtspPort)),
+    two(inp('فرق التوقيت اليدوي (دقائق، 180 = الكويت)', 'ClockOffsetMin', 'number', d.clockOffsetMin), el('div')),
+    inp('اكتشاف فرق التوقيت من الجهاز', 'ClockAuto', 'checkbox', d.clockAuto),
+    inp('الجهاز يرسل UTC فعليًا', 'ClockWireUTC', 'checkbox', d.clockWireUTC),
+    inp('HTTPS', 'HTTPS', 'checkbox', d.https));
+  const collect = () => { const o = {ID: d.id || ''}; f.querySelectorAll('input').forEach(i => o[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? +i.value : i.value); return o; };
+  const v = await modal(d.id ? 'تعديل جهاز' : 'إضافة جهاز NVR', f, [['حفظ', collect, true], ['إلغاء', null]]);
+  if (!v) return;
+  try { const id = await api('saveDevice', v); toast('تم الحفظ. الخطوة التالية: اختبار الاتصال ثم جلب القنوات'); dv.sel = {id}; devLoad(); } catch (e) { fail(e); }
+}
+
+// ---------- DIAG ----------
+let diagT;
+async function diagLoad() { clearInterval(diagT); const go = async () => { if (view !== 'diag') return clearInterval(diagT); try { $('#diagText').textContent = await api('diag'); } catch (e) {} }; go(); diagT = setInterval(go, 2000); }
+
+// ---------- start ----------
+(async () => {
+  try { const i = await api('init'); if (i.mediaErr) { const b = $('#mediaBanner'); b.textContent = 'محرك الفيديو غير متوفر: ' + i.mediaErr; b.classList.remove('hide'); } } catch (e) {}
+  liveEnter(); drawTL();
+})();
+</script>
+</body>
+</html>

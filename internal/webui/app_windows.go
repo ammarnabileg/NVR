@@ -1,0 +1,166 @@
+//go:build windows
+
+// Package webui is the WebView2 desktop UI (Arabic, RTL, dark). The page is
+// embedded HTML/JS; it talks to Go through a single async `api(method,args)`
+// bridge. Video is NOT rendered in the page: native child windows driven by
+// libmpv are positioned over the tiles the page lays out.
+package webui
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"log"
+	"runtime/debug"
+	"sync"
+	"unsafe"
+
+	webview2 "github.com/jchv/go-webview2"
+	"github.com/jchv/go-webview2/webviewloader"
+	"github.com/lxn/win"
+
+	"github.com/ammarnabileg/nvr/internal/catalog"
+	"github.com/ammarnabileg/nvr/internal/diag"
+	"github.com/ammarnabileg/nvr/internal/live"
+	"github.com/ammarnabileg/nvr/internal/media"
+	"github.com/ammarnabileg/nvr/internal/playback"
+	"github.com/ammarnabileg/nvr/internal/provider"
+)
+
+//go:embed index.html
+var indexHTML string
+
+type App struct {
+	Cat      *catalog.Service
+	Diag     *diag.Registry
+	NewVideo media.Factory
+	MediaErr error
+	DataDir  string
+
+	w      webview2.WebView
+	video  *videoLayer
+	mu     sync.Mutex
+	live   *liveState
+	pb     *playback.Coordinator
+	pbCams []catalog.Camera
+}
+
+// RuntimeAvailable reports whether the Edge WebView2 runtime is installed.
+func RuntimeAvailable() error {
+	v, err := webviewloader.GetInstalledVersion()
+	if err != nil {
+		return err
+	}
+	if v == "" {
+		return fmt.Errorf("Microsoft Edge WebView2 Runtime is not installed")
+	}
+	return nil
+}
+
+func (a *App) Resolve(cameraID string) (live.Target, error) {
+	c, err := a.Cat.Camera(cameraID)
+	if err != nil {
+		return live.Target{}, err
+	}
+	d, err := a.Cat.Device(c.DeviceID)
+	if err != nil {
+		return live.Target{}, err
+	}
+	p, err := provider.Get(d.Vendor)
+	if err != nil {
+		return live.Target{}, err
+	}
+	cfg, err := a.Cat.Config(d)
+	if err != nil {
+		return live.Target{}, provider.Errorf(provider.KindAuth, err, "credential for %s", d.Name)
+	}
+	return live.Target{DeviceID: d.ID, Provider: p, Config: cfg, Channel: c.Channel()}, nil
+}
+
+func (a *App) Run() error {
+	a.w = webview2.NewWithOptions(webview2.WebViewOptions{
+		Debug:     false,
+		AutoFocus: true,
+		DataPath:  a.DataDir + `\webview`,
+		WindowOptions: webview2.WindowOptions{
+			Title: "عارض أجهزة NVR", Width: 1440, Height: 900, Center: true,
+		},
+	})
+	if a.w == nil {
+		return fmt.Errorf("could not create WebView2 window")
+	}
+	defer a.w.Destroy()
+	hwnd := win.HWND(uintptr(a.w.Window()))
+	win.ShowWindow(hwnd, win.SW_MAXIMIZE)
+	a.video = newVideoLayer(hwnd, a.NewVideo)
+	a.live = newLiveState(a)
+
+	// One async bridge: api(method, argsJSON, callbackID). Work runs off the
+	// UI thread; anything touching windows hops back with onUI.
+	if err := a.w.Bind("__api", func(method string, args json.RawMessage, cb int) {
+		go func() {
+			defer func() {
+				if r := recover(); r != nil {
+					log.Printf("api %s panic: %v\n%s", method, r, debug.Stack())
+					a.reply(cb, nil, fmt.Errorf("internal error: %v", r))
+				}
+			}()
+			res, err := a.dispatch(method, args)
+			a.reply(cb, res, err)
+		}()
+	}); err != nil {
+		return err
+	}
+	a.w.SetHtml(indexHTML)
+	a.w.Run()
+	a.shutdown()
+	return nil
+}
+
+func (a *App) reply(cb int, res any, err error) {
+	var payload []byte
+	if err != nil {
+		payload, _ = json.Marshal(map[string]any{"ok": false, "error": describe(err), "kind": provider.KindOf(err).String()})
+	} else {
+		payload, _ = json.Marshal(map[string]any{"ok": true, "data": res})
+	}
+	js := fmt.Sprintf("window.__reply(%d,%s)", cb, payload)
+	a.w.Dispatch(func() { a.w.Eval(js) })
+}
+
+// onUI runs f on the UI thread and waits for it.
+func (a *App) onUI(f func()) {
+	done := make(chan struct{})
+	a.w.Dispatch(func() { f(); close(done) })
+	<-done
+}
+
+func (a *App) shutdown() {
+	a.mu.Lock()
+	pb := a.pb
+	a.pb = nil
+	a.mu.Unlock()
+	if pb != nil {
+		pb.Close()
+	}
+	a.live.close()
+}
+
+var _ = unsafe.Pointer(nil)
+
+// describe turns a classified error into operator-facing Arabic text.
+func describe(err error) string {
+	msg := map[provider.ErrKind]string{
+		provider.KindOffline:       "الجهاز غير متصل أو لا يمكن الوصول إليه",
+		provider.KindAuth:          "اسم المستخدم أو كلمة المرور غير صحيحة",
+		provider.KindPermission:    "صلاحية الحساب غير كافية",
+		provider.KindNotSupported:  "الوظيفة غير مدعومة على هذا الجهاز",
+		provider.KindSessionLimit:  "تم بلوغ حد الجلسات على الجهاز",
+		provider.KindNoRecording:   "لا يوجد تسجيل",
+		provider.KindNativeMissing: "مكتبة الفيديو غير مثبتة",
+	}[provider.KindOf(err)]
+	if msg == "" {
+		return err.Error()
+	}
+	return msg + " (" + err.Error() + ")"
+}

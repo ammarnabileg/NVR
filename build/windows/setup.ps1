@@ -132,6 +132,22 @@ if (-not (Test-Path "$env:WINDIR\System32\vulkan-1.dll")) {
     Write-Warning "vulkan-1.dll is missing: libmpv will not load. Install a GPU driver or the LunarG Vulkan Runtime (https://vulkan.lunarg.com/sdk/home)."
 }
 
+# ---------------------------------------------------------------- WebView2 (new UI)
+$wv = Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue
+if (-not $wv) { $wv = Get-ItemProperty "HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue }
+if (-not $wv -or -not $wv.pv -or $wv.pv -eq "0.0.0.0") {
+    Step "Installing Microsoft Edge WebView2 Runtime (needed by the new UI)"
+    if (Is-Admin) {
+        try {
+            $boot = Join-Path $Tmp "MicrosoftEdgeWebview2Setup.exe"
+            Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile $boot
+            Start-Process $boot -ArgumentList "/silent /install" -Wait
+        } catch { Write-Warning "WebView2 install failed: $_ . The app will fall back to the classic UI." }
+    } else {
+        Write-Warning "WebView2 Runtime missing; re-run as Administrator to install it. The app will fall back to the classic UI."
+    }
+} else { Write-Host "WebView2 Runtime $($wv.pv) present." }
+
 # ---------------------------------------------------------------- tests
 if (-not $SkipTests) {
     Step "Running automated tests"
