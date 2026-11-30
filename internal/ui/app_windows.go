@@ -8,7 +8,9 @@ package ui
 import (
 	"fmt"
 	"log"
+	"syscall"
 	"time"
+	"unsafe"
 
 	"github.com/lxn/walk"
 	. "github.com/lxn/walk/declarative"
@@ -92,6 +94,7 @@ func (a *App) Run() error {
 	if err != nil {
 		return err
 	}
+	fixTabHeader(a.tabs)
 	a.dev.init()
 	a.lv.init()
 	a.pb.init()
@@ -202,4 +205,23 @@ func noMirror(w walk.Window) {
 	ex &^= win.WS_EX_LAYOUTRTL
 	ex |= win.WS_EX_NOINHERITLAYOUT
 	win.SetWindowLong(h, win.GWL_EXSTYLE, ex)
+}
+
+var procFindWindowEx = syscall.NewLazyDLL("user32.dll").NewProc("FindWindowExW")
+
+// fixTabHeader: the native tab control rendered its captions mirrored
+// (double RTL flip) in field test 1. Unmirror only the header control; the
+// pages keep RTL layout.
+func fixTabHeader(tw *walk.TabWidget) {
+	cls, _ := syscall.UTF16PtrFromString("SysTabControl32")
+	h, _, _ := procFindWindowEx.Call(uintptr(tw.Handle()), 0, uintptr(unsafe.Pointer(cls)), 0)
+	if h == 0 {
+		log.Print("tab header control not found; captions may render mirrored")
+		return
+	}
+	hw := win.HWND(h)
+	ex := win.GetWindowLong(hw, win.GWL_EXSTYLE)
+	win.SetWindowLong(hw, win.GWL_EXSTYLE, (ex&^win.WS_EX_LAYOUTRTL)|win.WS_EX_RTLREADING)
+	win.SetWindowPos(hw, 0, 0, 0, 0, 0, win.SWP_NOMOVE|win.SWP_NOSIZE|win.SWP_NOZORDER|win.SWP_FRAMECHANGED)
+	win.InvalidateRect(hw, nil, true)
 }

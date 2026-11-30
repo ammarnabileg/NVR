@@ -102,7 +102,7 @@ func (t *devicesTab) refresh() {
 	t.devs = nil
 	for _, d := range ds {
 		t.devs = append(t.devs, &devRow{Name: d.Name, Host: d.Host, Model: d.Model, Firmware: d.Firmware,
-			LastSync: d.LastSync, LastError: d.LastError, dev: d})
+			LastSync: localTime(d.LastSync), LastError: d.LastError, dev: d})
 	}
 	t.devTV.SetModel(t.devs)
 	t.refreshCams()
@@ -301,4 +301,13 @@ func prompt(owner walk.Form, label, initial string) (string, bool) {
 		return "", false
 	}
 	return le.Text(), true
+}
+
+// localTime shows stored UTC RFC3339 timestamps in operator local time.
+func localTime(s string) string {
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return s
+	}
+	return t.Local().Format("2006-01-02 15:04:05")
 }
