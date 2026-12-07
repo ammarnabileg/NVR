@@ -5,6 +5,9 @@ package webui
 import (
 	"context"
 	"errors"
+	"fmt"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -139,4 +142,77 @@ func (a *App) recDiag(cameraID string) ([]provider.DiagCheck, error) {
 		}
 	}
 	return res, nil
+}
+
+// mediaReport explains, per open video, WHERE stutter comes from:
+// decoder drops = CPU/GPU too slow to decode; display drops = rendering
+// too slow (no GPU, Remote Desktop); buffering stalls = NVR/network did not
+// deliver in time. Counters are cumulative since the stream was opened.
+func (a *App) mediaReport() string {
+	label := func(key string) string {
+		var i int
+		if _, err := fmt.Sscanf(key, "live:%d", &i); err == nil {
+			a.live.mu.Lock()
+			defer a.live.mu.Unlock()
+			if t := a.live.tiles[i]; t != nil && t.Label != "" {
+				return fmt.Sprintf("%s (%s)", key, t.Label)
+			}
+		}
+		if _, err := fmt.Sscanf(key, "pb:%d", &i); err == nil {
+			a.mu.Lock()
+			defer a.mu.Unlock()
+			if i < len(a.pbCams) {
+				return fmt.Sprintf("%s (%s)", key, a.pbCams[i].Label())
+			}
+		}
+		return key
+	}
+	ps := a.video.players()
+	if len(ps) == 0 {
+		return ""
+	}
+	keys := make([]string, 0, len(ps))
+	for k := range ps {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	var dec, vo, net int
+	b.WriteString("\n" + tr("— جودة التشغيل لكل فيديو —", "— playback health per video —") + "\n")
+	for _, k := range keys {
+		st := ps[k].Stats()
+		if st.Codec == "" && !st.PositionOK {
+			continue
+		}
+		fmt.Fprintf(&b, "%-40s %s %dx%d %.0ffps hw=%s | decodeDrops=%d displayDrops=%d stalls=%d buffer=%.1fs%s\n",
+			label(k), st.Codec, st.Width, st.Height, st.FPS, st.Hwdec, st.DecoderDrops, st.VODrops, st.Stalls, st.CacheSecs,
+			map[bool]string{true: " BUFFERING", false: ""}[st.Buffering])
+		if st.DecoderDrops > 0 {
+			dec++
+		}
+		if st.VODrops > 0 {
+			vo++
+		}
+		if st.Stalls > 0 || st.Buffering {
+			net++
+		}
+	}
+	b.WriteString(tr("التشخيص: ", "Verdict: "))
+	switch {
+	case dec == 0 && vo == 0 && net == 0:
+		b.WriteString(tr("لا تقطيع مُسجَّل. إن كان ما تراه متقطعًا فالسبب في نقل الشاشة (Remote Desktop) لا في التشغيل.",
+			"no stutter recorded. If what you see stutters, the cause is screen transport (Remote Desktop), not playback."))
+	default:
+		if net > 0 {
+			b.WriteString(tr(fmt.Sprintf("%d فيديو ينتظر البيانات من الجهاز/الشبكة. ", net), fmt.Sprintf("%d video(s) waiting for data from the NVR/network. ", net)))
+		}
+		if dec > 0 {
+			b.WriteString(tr(fmt.Sprintf("%d فيديو لا يُفك بالسرعة الكافية (المعالج/كرت الشاشة). ", dec), fmt.Sprintf("%d video(s) not decoded fast enough (CPU/GPU). ", dec)))
+		}
+		if vo > 0 {
+			b.WriteString(tr(fmt.Sprintf("%d فيديو لا يُعرض بالسرعة الكافية (لا كرت شاشة أو Remote Desktop). ", vo), fmt.Sprintf("%d video(s) not displayed fast enough (no GPU or Remote Desktop). ", vo)))
+		}
+	}
+	b.WriteString("\n")
+	return b.String()
 }

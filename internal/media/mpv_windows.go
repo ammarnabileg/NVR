@@ -85,6 +85,9 @@ type mpv struct {
 	events  chan Event
 	done    chan struct{}
 	closing atomic.Bool
+
+	stalls       int // under mu: buffering episodes since Load
+	wasBuffering bool
 }
 
 func NewMPV(window uintptr) (Player, error) {
@@ -202,13 +205,21 @@ func (m *mpv) Load(s provider.Stream, mode Mode) error {
 		// NOT profile=low-latency: it zeroes the probe time and H.265
 		// streams then failed with "Could not find codec parameters ...
 		// unspecified size" (field log), which caused reconnect loops.
-		_ = m.setProp("cache", "no")
+		// A small RAM buffer (≈1 s) absorbs network/NVR jitter; with no
+		// buffer at all every late packet became a visible freeze.
+		_ = m.setProp("cache", "yes")
+		_ = m.setProp("cache-secs", "1")
+		_ = m.setProp("demuxer-readahead-secs", "1")
+		_ = m.setProp("demuxer-max-bytes", "8MiB")
 		_ = m.setProp("demuxer-lavf-analyzeduration", "1")
 	} else {
 		_ = m.setProp("cache", "yes")
+		_ = m.setProp("cache-secs", "4")
+		_ = m.setProp("demuxer-readahead-secs", "4")
 		_ = m.setProp("demuxer-max-bytes", "32MiB") // RAM only (cache-on-disk=no)
 		_ = m.setProp("demuxer-max-back-bytes", "8MiB")
 	}
+	m.stalls, m.wasBuffering = 0, false
 	_ = m.setProp("pause", "no")
 	lav := "rtsp_transport=tcp"
 	if t := s.Options["rtsp-transport"]; t != "" {
@@ -259,6 +270,14 @@ func (m *mpv) Stats() Stats {
 	st.Height, _ = strconv.Atoi(m.prop("height"))
 	st.FPS, _ = strconv.ParseFloat(m.prop("estimated-vf-fps"), 64)
 	st.Paused = m.prop("pause") == "yes"
+	st.DecoderDrops, _ = strconv.Atoi(m.prop("decoder-frame-drop-count"))
+	st.VODrops, _ = strconv.Atoi(m.prop("frame-drop-count"))
+	if d, err := strconv.Atoi(m.prop("vo-delayed-frame-count")); err == nil {
+		st.VODrops += d
+	}
+	st.CacheSecs, _ = strconv.ParseFloat(m.prop("demuxer-cache-duration"), 64)
+	st.Buffering = m.prop("paused-for-cache") == "yes"
+	st.Stalls = m.stalls
 	return st
 }
 
@@ -298,9 +317,10 @@ func (m *mpv) loop() {
 		m.emit(Event{Kind: EventEnded, Err: "player shut down"})
 		pTermDestroy.Call(h) // releases decoder, GPU context and sockets
 	}()
-	timeout := 1.0
+	timeout := 0.5
 	for !m.closing.Load() {
 		p, _, _ := pWaitEvent.Call(h, uintptr(*(*uint64)(unsafe.Pointer(&timeout))))
+		m.sampleBuffering()
 		if p == 0 {
 			continue
 		}
@@ -332,6 +352,21 @@ func (m *mpv) loop() {
 			}
 		}
 	}
+}
+
+// sampleBuffering counts buffering episodes (≤1 s resolution: the event
+// loop wakes at least once a second).
+func (m *mpv) sampleBuffering() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.h == 0 {
+		return
+	}
+	b := m.prop("paused-for-cache") == "yes"
+	if b && !m.wasBuffering {
+		m.stalls++
+	}
+	m.wasBuffering = b
 }
 
 func (m *mpv) emit(e Event) {

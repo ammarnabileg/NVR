@@ -141,6 +141,7 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
       <span class="sec" data-i="live.layout"></span>
       <span id="gridBtns" class="row"></span>
       <span class="grow"></span>
+      <button class="health" data-i="health.btn"></button>
       <button id="bClear" data-i="live.clear"></button>
       <button id="bZoom" data-i="live.zoom"></button>
       <button id="bSaveLayout" data-perm="layouts" data-i="live.saveLayout"></button>
@@ -180,6 +181,7 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
         <input type="time" id="pgo" step="1" style="width:130px" data-aria="pb.goto"><button id="bGo" data-i="pb.go"></button>
         <span class="grow"></span>
         <span id="spanBtns" class="row"></span>
+        <button class="health" data-i="health.btn"></button>
       </div>
       <canvas id="tl" height="10" tabindex="0"></canvas>
       <div class="legend"><span><i style="background:var(--rec)"></i><span data-i="pb.lgRec"></span></span><span><i style="background:var(--gap)"></i><span data-i="pb.lgGap"></span></span><span><i style="background:#ff5c5c"></i><span data-i="pb.lgCur"></span></span><span class="grow"></span><span data-i="pb.keys"></span></div>
@@ -246,6 +248,7 @@ const I18N = {
     search: 'بحث', 'search.ph': 'كاميرا، جهاز أو مجموعة', 'live.groups': 'المجموعات والتوزيعات المحفوظة',
     'live.treeHint': 'الأجهزة — «الكل» يعرض كل كاميرات الجهاز. اسحب كاميرا إلى أي مربع، واسحب شريط أي مربع لنقله أو تبديله', 'live.layout': 'التوزيع',
     'live.clear': 'تفريغ المربع', 'live.zoom': 'تكبير المربع', 'live.saveLayout': 'حفظ التوزيع', 'live.saveGroup': 'حفظ كمجموعة',
+    'health.btn': 'لماذا يتقطع؟', 'health.none': 'لا يوجد فيديو مفتوح', 'health.hint': 'اترك الفيديو يعمل دقيقة ثم افتح هذه النافذة. العدّادات تراكمية منذ فتح كل فيديو، وتتحدث كل ثانيتين.',
     'live.all': '▶ الكل', 'live.allHint': 'عرض كل كاميرات هذا الجهاز', 'live.over64': 'الجهاز به {0} كاميرا؛ عُرضت أول 64 فقط',
     'live.drop': 'اسحب كاميرا هنا', 'live.connecting': 'جارٍ الاتصال…', 'live.retry': 'انقطع البث — إعادة المحاولة', 'live.noGroups': 'لا توجد مجموعات بعد',
     'live.group': 'مجموعة', 'live.layoutTag': 'توزيع', 'live.empty': 'لا توجد كاميرات في الشبكة', 'live.layoutName': 'اسم التوزيع', 'live.groupName': 'اسم المجموعة',
@@ -308,6 +311,7 @@ const I18N = {
     search: 'Search', 'search.ph': 'Camera, device or group', 'live.groups': 'Groups and saved layouts',
     'live.treeHint': 'Devices — “All” shows every camera of a device. Drag a camera onto any tile; drag a tile’s title bar to move or swap it', 'live.layout': 'Layout',
     'live.clear': 'Clear tile', 'live.zoom': 'Zoom tile', 'live.saveLayout': 'Save layout', 'live.saveGroup': 'Save as group',
+    'health.btn': 'Why is it stuttering?', 'health.none': 'No video open', 'health.hint': 'Let the video run for a minute, then open this. Counters are cumulative since each video opened and refresh every 2 seconds.',
     'live.all': '▶ All', 'live.allHint': 'Show every camera of this device', 'live.over64': 'This device has {0} cameras; showing the first 64',
     'live.drop': 'Drop a camera here', 'live.connecting': 'Connecting…', 'live.retry': 'Stream lost — retrying', 'live.noGroups': 'No groups yet',
     'live.group': 'group', 'live.layoutTag': 'layout', 'live.empty': 'No cameras in the grid', 'live.layoutName': 'Layout name', 'live.groupName': 'Group name',
@@ -939,6 +943,15 @@ async function auditLoad() {
   for (const e of es) { const d = new Date(e.ts); tb.appendChild(Object.assign(el('tr'), {})).append(el('td', null, ymd(d) + ' ' + hms(d)), el('td', null, e.username), el('td', null, e.action), el('td', null, e.detail)); }
 }
 $('#auq').oninput = () => debounce(auditLoad);
+
+// ---------- stutter diagnosis (while videos are open) ----------
+document.querySelectorAll('.health').forEach(b => b.onclick = async () => {
+  const pre = el('pre'); pre.style.maxHeight = '55vh'; pre.style.overflow = 'auto'; pre.textContent = '…';
+  const box = col(); box.append(el('div', 'sec', t('health.hint')), pre);
+  const done = modal(t('health.btn'), box, [[t('ok'), null, true]]);
+  const tick = async () => { try { pre.textContent = (await api('mediaHealth')) || t('health.none'); } catch (e) { pre.textContent = e.error || ''; } };
+  tick(); const iv = setInterval(tick, 2000); await done; clearInterval(iv);
+});
 
 // ---------- DIAG ----------
 let diagT;

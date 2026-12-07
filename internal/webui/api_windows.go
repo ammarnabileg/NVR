@@ -182,6 +182,8 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 			out = append(out, x)
 		}
 		return map[string]any{"groups": out, "total": len(all), "identified": withMAC}, nil
+	case "mediaHealth":
+		return a.mediaReport(), nil
 	case "recDiag":
 		return a.recDiag(str("id"))
 	case "recStatus":
@@ -322,7 +324,7 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 		if a.MediaErr != nil {
 			eng = tr("غير متوفر — ", "unavailable — ") + a.MediaErr.Error()
 		}
-		return tr("محرك الفيديو: ", "Video engine: ") + eng + "\n" + strings.ReplaceAll(rep, "\r\n", "\n"), nil
+		return tr("محرك الفيديو: ", "Video engine: ") + eng + "\n" + strings.ReplaceAll(rep, "\r\n", "\n") + a.mediaReport(), nil
 	}
 	_ = num
 	return nil, fmt.Errorf("unknown method %q", method)

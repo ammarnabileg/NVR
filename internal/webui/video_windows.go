@@ -262,3 +262,16 @@ func (v *videoLayer) releaseKey(key string) {
 		v.do(func() { win.DestroyWindow(w.hwnd) })
 	}()
 }
+
+// players returns key→player for every window that has one (diagnostics).
+func (v *videoLayer) players() map[string]media.Player {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	out := map[string]media.Player{}
+	for k, w := range v.wins {
+		if w.player != nil {
+			out[k] = w.player
+		}
+	}
+	return out
+}

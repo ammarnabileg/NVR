@@ -37,6 +37,12 @@ type Stats struct {
 	Height     int
 	FPS        float64
 	Paused     bool
+	// stutter diagnosis (cumulative since the stream was loaded)
+	DecoderDrops int     // frames the decoder could not decode in time → CPU/GPU too slow
+	VODrops      int     // frames dropped/late at display → rendering too slow
+	CacheSecs    float64 // seconds of video buffered ahead
+	Buffering    bool    // paused waiting for network data → NVR/network too slow
+	Stalls       int     // how many times it started buffering
 }
 
 // Player is one video surface bound to one native window.
