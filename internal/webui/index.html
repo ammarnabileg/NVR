@@ -82,6 +82,7 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
 .banner{background:#3a2a12;border:1px solid #6b4c1a;color:#ffd99a;padding:8px 12px;border-radius:7px;font-size:13px}
 .authbg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#18202c,#0b0d11)}
 .authbox{width:380px;max-width:92vw;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:26px;display:flex;flex-direction:column;gap:14px}
+.mini{height:24px;padding:0 8px;font-size:12px;border-radius:5px}
 .langBtn{border:none;background:transparent;color:var(--accent);height:30px;padding:0 8px}
 #meBtn{height:32px}
 </style>
@@ -165,17 +166,23 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
   <main>
     <div class="grid" id="pgrid"></div>
     <div class="transport">
-      <div class="row">
-        <button class="icon" id="bBack" data-aria="pb.back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 6l6 6-6 6"/><path d="M5 6l6 6-6 6"/></svg></button>
+      <!-- time runs left→right on the timeline, so the transport does too, in both languages -->
+      <div class="row" dir="ltr">
+        <button class="icon" id="bPrevSeg" data-aria="pb.prevSeg">⏮</button>
+        <button class="icon" id="bM60" data-aria="pb.m60">−60</button>
+        <button class="icon" id="bM10" data-aria="pb.m10">−10</button>
         <button class="icon primary" id="bPlay" data-aria="pb.play" style="width:52px"></button>
-        <button class="icon" id="bFwd" data-aria="pb.fwd"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 6l-6 6 6 6"/><path d="M19 6l-6 6 6 6"/></svg></button>
+        <button class="icon" id="bP10" data-aria="pb.p10">+10</button>
+        <button class="icon" id="bP60" data-aria="pb.p60">+60</button>
+        <button class="icon" id="bNextSeg" data-aria="pb.nextSeg">⏭</button>
         <span class="bigtime" id="ptimeBig">--:--:--</span>
         <span class="sec" id="pdateBig"></span>
+        <input type="time" id="pgo" step="1" style="width:130px" data-aria="pb.goto"><button id="bGo" data-i="pb.go"></button>
         <span class="grow"></span>
         <span id="spanBtns" class="row"></span>
       </div>
-      <canvas id="tl" height="10"></canvas>
-      <div class="legend"><span><i style="background:var(--rec)"></i><span data-i="pb.lgRec"></span></span><span><i style="background:var(--gap)"></i><span data-i="pb.lgGap"></span></span><span><i style="background:#ff5c5c"></i><span data-i="pb.lgCur"></span></span></div>
+      <canvas id="tl" height="10" tabindex="0"></canvas>
+      <div class="legend"><span><i style="background:var(--rec)"></i><span data-i="pb.lgRec"></span></span><span><i style="background:var(--gap)"></i><span data-i="pb.lgGap"></span></span><span><i style="background:#ff5c5c"></i><span data-i="pb.lgCur"></span></span><span class="grow"></span><span data-i="pb.keys"></span></div>
     </div>
   </main>
 </section>
@@ -184,6 +191,7 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
 <section class="view" id="v-dev">
   <aside>
     <div class="row"><button class="primary grow" id="bAddDev" data-i="dev.add"></button></div>
+    <button id="bDups" data-i="dup.btn"></button>
     <div class="sec" data-i="dev.list"></div>
     <div class="list grow" id="dlist"></div>
   </aside>
@@ -236,8 +244,9 @@ const I18N = {
     'auth.loginHint': 'سجّل الدخول للمتابعة', 'auth.mismatch': 'كلمتا المرور غير متطابقتين', 'auth.short': 'كلمة المرور يجب ألا تقل عن 8 أحرف',
     'nav.live': 'اللايف', 'nav.pb': 'المراجعة', 'nav.dev': 'الأجهزة', 'nav.users': 'المستخدمون', 'nav.diag': 'التشخيص',
     search: 'بحث', 'search.ph': 'كاميرا، جهاز أو مجموعة', 'live.groups': 'المجموعات والتوزيعات المحفوظة',
-    'live.treeHint': 'الأجهزة — اسحب كاميرا إلى مربع، أو نقر مزدوج لوضعها في المربع المحدد', 'live.layout': 'التوزيع',
+    'live.treeHint': 'الأجهزة — «الكل» يعرض كل كاميرات الجهاز. اسحب كاميرا إلى أي مربع، واسحب شريط أي مربع لنقله أو تبديله', 'live.layout': 'التوزيع',
     'live.clear': 'تفريغ المربع', 'live.zoom': 'تكبير المربع', 'live.saveLayout': 'حفظ التوزيع', 'live.saveGroup': 'حفظ كمجموعة',
+    'live.all': '▶ الكل', 'live.allHint': 'عرض كل كاميرات هذا الجهاز', 'live.over64': 'الجهاز به {0} كاميرا؛ عُرضت أول 64 فقط',
     'live.drop': 'اسحب كاميرا هنا', 'live.connecting': 'جارٍ الاتصال…', 'live.retry': 'انقطع البث — إعادة المحاولة', 'live.noGroups': 'لا توجد مجموعات بعد',
     'live.group': 'مجموعة', 'live.layoutTag': 'توزيع', 'live.empty': 'لا توجد كاميرات في الشبكة', 'live.layoutName': 'اسم التوزيع', 'live.groupName': 'اسم المجموعة',
     'live.layoutSaved': 'تم حفظ التوزيع', 'live.groupSaved': 'تم حفظ المجموعة', devices: 'جهاز', offline: 'غير متصل',
@@ -246,7 +255,14 @@ const I18N = {
     'pb.back': 'رجوع 30 ثانية', 'pb.fwd': 'تقديم 30 ثانية', 'pb.play': 'تشغيل/إيقاف', 'pb.lgRec': 'تسجيل متاح', 'pb.lgGap': 'لا يوجد تسجيل',
     'pb.lgCur': 'المؤشر المشترك — اسحب للانتقال', 'pb.pick': 'اختر الكاميرات والوقت ثم «فتح المراجعة»', 'pb.gapUntil': 'لا يوجد تسجيل الآن — يبدأ {0}', 'pb.drift': 'انحراف {0}ث',
     'pb.spans': ['24س', '6س', 'ساعة', '15د'],
+    'pb.prevSeg': 'بداية التسجيل السابق', 'pb.nextSeg': 'بداية التسجيل التالي', 'pb.m60': 'رجوع دقيقة', 'pb.m10': 'رجوع 10 ثوانٍ', 'pb.p10': 'تقديم 10 ثوانٍ', 'pb.p60': 'تقديم دقيقة',
+    'pb.goto': 'اذهب إلى وقت', 'pb.go': 'اذهب', 'pb.zoomIn': 'تكبير الخط الزمني', 'pb.zoomOut': 'تصغير الخط الزمني', 'pb.follow': 'تتبّع المؤشر', 'pb.followHint': 'يُبقي المؤشر في منتصف الخط الزمني',
+    'pb.noMore': 'لا يوجد تسجيل آخر في هذا الاتجاه', 'pb.keys': 'مسافة: تشغيل/إيقاف · ←/→ 10ث (Shift دقيقة) · PgUp/PgDn تسجيل سابق/تالٍ · عجلة الماوس تكبير · اسحب الشريط العلوي للتنقل · انقر اسم الكاميرا لتحديدها',
     'lane': ['جارٍ التحميل', 'تشغيل', 'فجوة', 'لا يوجد تسجيل', 'الجهاز غير متصل', 'صلاحية غير كافية', 'تم بلوغ حد الجلسات', 'خطأ'],
+    'dup.btn': 'فحص تكرار الكاميرات', 'dup.title': 'كاميرات مكررة بين الأجهزة', 'dup.summary': '{0} كاميرا في الدليل، {1} منها لها MAC أو رقم تسلسلي معروف',
+    'dup.noIds': 'لم يرسل أي جهاز MAC أو رقمًا تسلسليًا للكاميرات، فالفحص الآن بالـIP فقط. أعد «جلب القنوات» لكل جهاز بعد التحديث؛ إن بقي الرقم صفرًا فـFirmware الجهاز لا يرسلها.',
+    'dup.none': 'لا يوجد تكرار.', 'dup.kind.mac': 'نفس عنوان MAC (مؤكد)', 'dup.kind.serial': 'نفس الرقم التسلسلي (مؤكد)', 'dup.kind.ip': 'نفس الـIP والمنفذ (محتمل)',
+    'dup.note': 'تطابق الـIP وحده قد يكون طبيعيًا إن كان الجهازان في فرعين بشبكتين منفصلتين. MAC والرقم التسلسلي يعنيان نفس الكاميرا فعلًا.',
     'dev.add': '+ إضافة جهاز', 'dev.list': 'الأجهزة', 'dev.searchPh': 'بحث في كاميرات الجهاز', 'dev.rename': 'اسم عرض…', 'dev.group': 'مجموعة من المحدد…',
     'dev.none': 'لا توجد أجهزة. ابدأ بـ «إضافة جهاز».', 'dev.pick': 'اختر جهازًا من القائمة', 'dev.lastSync': 'آخر مزامنة', 'dev.never': 'لم تتم المزامنة',
     'dev.pinned': 'شهادة HTTPS مثبّتة', 'dev.pinLater': 'شهادة HTTPS: ستُثبَّت عند أول اختبار اتصال',
@@ -290,8 +306,9 @@ const I18N = {
     'auth.loginHint': 'Sign in to continue', 'auth.mismatch': 'Passwords do not match', 'auth.short': 'Password must be at least 8 characters',
     'nav.live': 'Live', 'nav.pb': 'Playback', 'nav.dev': 'Devices', 'nav.users': 'Users', 'nav.diag': 'Diagnostics',
     search: 'Search', 'search.ph': 'Camera, device or group', 'live.groups': 'Groups and saved layouts',
-    'live.treeHint': 'Devices — drag a camera onto a tile, or double-click to place it in the selected tile', 'live.layout': 'Layout',
+    'live.treeHint': 'Devices — “All” shows every camera of a device. Drag a camera onto any tile; drag a tile’s title bar to move or swap it', 'live.layout': 'Layout',
     'live.clear': 'Clear tile', 'live.zoom': 'Zoom tile', 'live.saveLayout': 'Save layout', 'live.saveGroup': 'Save as group',
+    'live.all': '▶ All', 'live.allHint': 'Show every camera of this device', 'live.over64': 'This device has {0} cameras; showing the first 64',
     'live.drop': 'Drop a camera here', 'live.connecting': 'Connecting…', 'live.retry': 'Stream lost — retrying', 'live.noGroups': 'No groups yet',
     'live.group': 'group', 'live.layoutTag': 'layout', 'live.empty': 'No cameras in the grid', 'live.layoutName': 'Layout name', 'live.groupName': 'Group name',
     'live.layoutSaved': 'Layout saved', 'live.groupSaved': 'Group saved', devices: 'devices', offline: 'offline',
@@ -300,7 +317,14 @@ const I18N = {
     'pb.back': 'Back 30 seconds', 'pb.fwd': 'Forward 30 seconds', 'pb.play': 'Play/Pause', 'pb.lgRec': 'Recording available', 'pb.lgGap': 'No recording',
     'pb.lgCur': 'Shared cursor — drag to seek', 'pb.pick': 'Choose cameras and time, then “Open playback”', 'pb.gapUntil': 'No recording now — starts {0}', 'pb.drift': 'drift {0}s',
     'pb.spans': ['24h', '6h', '1h', '15m'],
+    'pb.prevSeg': 'Previous recording start', 'pb.nextSeg': 'Next recording start', 'pb.m60': 'Back 1 minute', 'pb.m10': 'Back 10 seconds', 'pb.p10': 'Forward 10 seconds', 'pb.p60': 'Forward 1 minute',
+    'pb.goto': 'Go to time', 'pb.go': 'Go', 'pb.zoomIn': 'Zoom in', 'pb.zoomOut': 'Zoom out', 'pb.follow': 'Follow cursor', 'pb.followHint': 'Keeps the cursor centred on the timeline',
+    'pb.noMore': 'No more recordings in that direction', 'pb.keys': 'Space: play/pause · ←/→ 10s (Shift 1 min) · PgUp/PgDn prev/next recording · wheel zooms · drag the top ruler to pan · click a camera name to select it',
     'lane': ['Loading', 'Playing', 'Gap', 'No recording', 'Device offline', 'Insufficient permission', 'Session limit reached', 'Error'],
+    'dup.btn': 'Check duplicate cameras', 'dup.title': 'Cameras duplicated across devices', 'dup.summary': '{0} cameras in the catalog, {1} with a known MAC or serial number',
+    'dup.noIds': 'No device reported camera MAC or serial numbers, so only IPs are compared. Fetch channels again on each device after updating; if it stays zero the firmware does not report them.',
+    'dup.none': 'No duplicates.', 'dup.kind.mac': 'Same MAC address (definite)', 'dup.kind.serial': 'Same serial number (definite)', 'dup.kind.ip': 'Same IP and port (possible)',
+    'dup.note': 'A matching IP alone can be normal when two devices sit in branches on separate networks. MAC and serial matches mean the same physical camera.',
     'dev.add': '+ Add device', 'dev.list': 'Devices', 'dev.searchPh': 'Search this device’s cameras', 'dev.rename': 'Display name…', 'dev.group': 'Group from selection…',
     'dev.none': 'No devices yet. Start with “Add device”.', 'dev.pick': 'Choose a device from the list', 'dev.lastSync': 'last sync', 'dev.never': 'never synced',
     'dev.pinned': 'HTTPS certificate pinned', 'dev.pinLater': 'HTTPS certificate: pinned on first connection test',
@@ -456,12 +480,15 @@ function show(v) {
 setInterval(() => { const d = new Date(); $('#hclock').textContent = ymd(d) + '  ' + hms(d); }, 1000);
 
 // ---------- camera tree ----------
-async function loadTree(id, q, onCam) {
+async function loadTree(id, q, onCam, onDev) {
   let devs; try { devs = await api('tree', {q}); } catch (e) { return fail(e); }
   const box = $('#' + id); box.textContent = '';
   if (!devs || !devs.length) { box.appendChild(el('div', 'sec', t('tree.empty'))); return; }
   for (const d of devs) {
-    const h = el('div', 'dev'); h.appendChild(el('span', null, '▾ ' + d.Name)); h.appendChild(el('small', null, String(d.Cams.length)));
+    const h = el('div', 'dev'); h.appendChild(el('span', null, '▾ ' + d.Name));
+    const right = el('span', 'row'); right.style.gap = '6px'; right.appendChild(el('small', null, String(d.Cams.length)));
+    if (onDev) { const all = el('button', 'mini', t('live.all')); all.title = t('live.allHint'); all.onclick = e => { e.stopPropagation(); onDev(d); }; right.appendChild(all); }
+    h.appendChild(right);
     const wrap = el('div'); h.onclick = () => { wrap.classList.toggle('hide'); h.firstChild.textContent = (wrap.classList.contains('hide') ? '▸ ' : '▾ ') + d.Name; };
     if (!q && devs.length > 1) { wrap.classList.add('hide'); h.firstChild.textContent = '▸ ' + d.Name; }
     for (const c of d.Cams) {
@@ -494,9 +521,20 @@ function renderGrid() {
     x.append(th, el('div', 'vid'));
     x.onclick = () => { live.sel = i; g.querySelectorAll('.tile.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); };
     th.ondblclick = () => toggleZoom(i);
+    th.draggable = true; th.ondragstart = ev => { ev.dataTransfer.setData('text/tile', String(i)); };
     x.ondragover = e => { e.preventDefault(); x.classList.add('drop'); };
     x.ondragleave = () => x.classList.remove('drop');
-    x.ondrop = e => { e.preventDefault(); x.classList.remove('drop'); const id = e.dataTransfer.getData('text/cam'); if (id) { live.cells[i] = id; liveApply(); } };
+    x.ondrop = e => {
+      e.preventDefault(); x.classList.remove('drop');
+      const src = e.dataTransfer.getData('text/tile');
+      if (src !== '' && +src !== i) { // move / swap two tiles
+        const a = live.cells[+src], b = live.cells[i];
+        if (b) live.cells[+src] = b; else delete live.cells[+src];
+        if (a) live.cells[i] = a; else delete live.cells[i];
+        live.sel = i; renderGrid(); liveApply(); return;
+      }
+      const id = e.dataTransfer.getData('text/cam'); if (id) { live.cells[i] = id; liveApply(); }
+    };
     g.appendChild(x);
   }
   paintTiles(); setTimeout(liveRects, 30);
@@ -534,7 +572,15 @@ async function livePoll() {
   liveRects();
 }
 const liveTreeCam = c => { live.cells[live.sel] = c.ID; liveApply(); };
-function liveEnter() { live.active = true; lastLR = ''; liveGridBtns(); renderGrid(); liveApply(); loadGroups(); loadTree('ltree', $('#lq').value, liveTreeCam); clearInterval(live.timer); live.timer = setInterval(livePoll, 700); }
+function liveShowDevice(d) {
+  const cams = d.Cams.filter(c => c.Available);
+  if (!cams.length) return;
+  const n = Math.min(64, cams.length), g = GRIDS.find(x => x >= n) || 64;
+  live.cells = {}; cams.slice(0, n).forEach((c, i) => live.cells[i] = c.ID);
+  if (cams.length > 64) toast(t('live.over64', cams.length), true);
+  setGrid(g);
+}
+function liveEnter() { live.active = true; lastLR = ''; liveGridBtns(); renderGrid(); liveApply(); loadGroups(); loadTree('ltree', $('#lq').value, liveTreeCam, liveShowDevice); clearInterval(live.timer); live.timer = setInterval(livePoll, 700); }
 function liveLeave() { if (!live.active) return; live.active = false; clearInterval(live.timer); api('live.leave').catch(() => {}); live.tiles = {}; }
 async function loadGroups() {
   let r; try { r = await api('groups'); } catch (e) { return; }
@@ -543,7 +589,7 @@ async function loadGroups() {
   for (const l of r.layouts) { const it = el('div', 'it'); it.append(el('span', null, l.name), el('small', null, t('live.layoutTag') + ' · ' + l.grid)); it.onclick = () => { live.cells = {}; for (const k in l.cells) live.cells[k] = l.cells[k]; setGrid(l.grid); }; box.appendChild(it); }
   if (!box.children.length) box.appendChild(el('div', 'sec', t('live.noGroups')));
 }
-$('#lq').oninput = () => debounce(() => loadTree('ltree', $('#lq').value, liveTreeCam));
+$('#lq').oninput = () => debounce(() => loadTree('ltree', $('#lq').value, liveTreeCam, liveShowDevice));
 $('#bClear').onclick = () => { delete live.cells[live.sel]; liveApply(); };
 $('#bZoom').onclick = () => toggleZoom(live.sel);
 $('#bSaveLayout').onclick = async () => { const n = await promptText(t('live.layoutName')); if (!n) return; try { await api('saveLayout', {Name: n, Grid: live.grid, Cells: live.cells}); toast(t('live.layoutSaved')); loadGroups(); } catch (e) { fail(e); } };
@@ -570,7 +616,7 @@ function pbLayout() {
 $('#bOpen').onclick = async () => {
   if (!pb.chosen.length) return toast(t('pb.needCam'), true);
   pbLayout(); $('#bOpen').disabled = true;
-  try { await api('pb.open', {Cams: pb.chosen.map(c => c.ID), Date: $('#pdate').value, Time: $('#ptime').value}); pb.open = true; lastPR = ''; setTimeout(() => pbRects(true), 50); clearInterval(pb.timer); pb.timer = setInterval(pbPoll, 500); }
+  try { await api('pb.open', {Cams: pb.chosen.map(c => c.ID), Date: $('#pdate').value, Time: $('#ptime').value}); pb.open = true; pb.follow = true; pb.lane = -1; setBase(new Date($('#pdate').value + 'T' + ($('#ptime').value.length === 5 ? $('#ptime').value + ':00' : $('#ptime').value)).getTime()); lastPR = ''; setTimeout(() => pbRects(true), 50); clearInterval(pb.timer); pb.timer = setInterval(pbPoll, 500); }
   catch (e) { fail(e); }
   $('#bOpen').disabled = false;
 };
@@ -580,8 +626,7 @@ async function pbPoll() {
   if (!pb.open) return;
   try { pb.state = await api('pb.state'); } catch (e) { return; }
   const s = pb.state; if (!s.open) return;
-  pb.playing = s.playing; playIcon();
-  const now = new Date(s.now); $('#ptimeBig').textContent = hms(now); $('#pdateBig').textContent = ymd(now);
+  pb.playing = s.playing; playIcon(); serverUpdate(s);
   document.querySelectorAll('#pgrid .tile').forEach(x => {
     const l = s.lanes[+x.dataset.i]; if (!l) return;
     const dot = x.querySelector('.dot'), r = x.querySelector('.r'), v = x.querySelector('.vid');
@@ -590,41 +635,137 @@ async function pbPoll() {
     r.textContent = st; r.style.color = bad ? 'var(--bad)' : '';
     v.textContent = l.code === 1 ? '' : l.code === 2 && l.next ? t('pb.gapUntil', hms(new Date(l.next))) : (l.err || t('lane')[l.code]);
   });
-  drawTL(); pbRects();
+  pbRects();
 }
 function playIcon() { $('#bPlay').innerHTML = pb.playing ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>'; }
 playIcon();
 $('#bPlay').onclick = () => api(pb.playing ? 'pb.pause' : 'pb.play').catch(fail);
-$('#bBack').onclick = () => pb.state && api('pb.seek', {t: pb.state.now - 30e3});
-$('#bFwd').onclick = () => pb.state && api('pb.seek', {t: pb.state.now + 30e3});
-function spanBtns() { const b = $('#spanBtns'); b.textContent = ''; [864e5, 216e5, 36e5, 9e5].forEach((v, i) => { const x = el('button', v === pb.span ? 'on' : '', t('pb.spans')[i]); x.onclick = () => { pb.span = v; spanBtns(); drawTL(); }; b.appendChild(x); }); }
-const LBL = 180;
-function tlWindow() { const s = pb.state; const c = s ? s.now : Date.now(); return [c - pb.span / 2, c + pb.span / 2]; }
+$('#bM60').onclick = () => nudge(-6e4); $('#bM10').onclick = () => nudge(-1e4); $('#bP10').onclick = () => nudge(1e4); $('#bP60').onclick = () => nudge(6e4);
+$('#bPrevSeg').onclick = () => segJump(-1); $('#bNextSeg').onclick = () => segJump(1);
+// ---------- timeline: smooth cursor, zoom/pan, scrubbing, tools ----------
+const LBL = 200, RULER = 24, LANE = 28;
+const STEPS = [6e4, 3e5, 6e5, 9e5, 18e5, 36e5, 72e5, 108e5, 216e5, 432e5];
+Object.assign(pb, {base: {t: 0, at: 0}, hold: 0, follow: true, center: 0, hover: null, lane: -1, scrub: null, lastSeekSent: 0, pan: null});
+function nowMs() { // client-side interpolation between polls: no cursor jumps
+  if (!pb.base.t) return Date.now();
+  return pb.playing && !pb.scrub ? pb.base.t + (performance.now() - pb.base.at) : pb.base.t;
+}
+function setBase(t) { pb.base = {t, at: performance.now()}; }
+function viewWindow() {
+  const c = pb.follow ? (pb.scrub ?? nowMs()) : pb.center;
+  return [c - pb.span / 2, c + pb.span / 2];
+}
+function serverUpdate(s) { // called by pbPoll
+  const local = nowMs();
+  if (performance.now() < pb.hold && Math.abs(s.now - local) > 1500) return; // our own seek is still landing
+  if (Math.abs(s.now - local) > 400 || !pb.playing) setBase(s.now); else setBase(local + (s.now - local) * 0.2);
+}
+function seekTo(tm, final) {
+  tm = Math.round(tm); setBase(tm); pb.hold = performance.now() + 2500;
+  const n = performance.now();
+  if (final || n - pb.lastSeekSent > 150) { pb.lastSeekSent = n; api('pb.seek', {t: tm}).catch(() => {}); }
+}
+function nudge(ms) { if (pb.open) { if (!pb.follow) pb.follow = true; seekTo(nowMs() + ms, true); } }
+function zoom(f, atX) {
+  const cv = $('#tl'), W = cv.clientWidth, [a, b] = viewWindow();
+  const anchor = atX == null ? nowMs() : a + (b - a) * Math.min(1, Math.max(0, (atX - LBL) / (W - LBL - 8)));
+  const ns = Math.min(2 * 864e5, Math.max(6e4, pb.span * f));
+  if (atX != null) { const frac = (anchor - a) / (b - a); pb.center = anchor - ns * frac + ns / 2; pb.follow = false; }
+  pb.span = ns; spanBtns();
+}
+function segJump(dir) { // next/previous recording start across the chosen lane (or all)
+  const s = pb.state; if (!s || !s.open) return;
+  const cur = nowMs(); let best = null;
+  s.lanes.forEach((l, i) => { if (pb.lane >= 0 && i !== pb.lane) return;
+    for (const [s0, e0] of l.segs) {
+      if (dir > 0 && s0 > cur + 1000 && (best === null || s0 < best)) best = s0;
+      if (dir < 0) { const cand = s0 < cur - 2000 ? s0 : null; if (cand !== null && (best === null || cand > best)) best = cand; }
+    } });
+  if (best !== null) { pb.follow = true; seekTo(best, true); } else toast(t('pb.noMore'));
+}
+function spanBtns() {
+  const b = $('#spanBtns'); b.textContent = '';
+  const mk = (txt, f, cls, aria) => { const x = el('button', cls || '', txt); if (aria) { x.title = aria; x.setAttribute('aria-label', aria); } x.onclick = f; b.appendChild(x); return x; };
+  mk('−', () => zoom(2), 'icon', t('pb.zoomOut')); mk('+', () => zoom(0.5), 'icon', t('pb.zoomIn'));
+  [864e5, 216e5, 36e5, 9e5].forEach((v, i) => mk(t('pb.spans')[i], () => { pb.span = v; pb.follow = true; spanBtns(); }, Math.abs(v - pb.span) < 1 ? 'on' : ''));
+  const f = mk(t('pb.follow'), () => { pb.follow = true; spanBtns(); }, pb.follow ? 'on' : ''); f.title = t('pb.followHint');
+}
+function fmtTick(tm, step) { const d = new Date(tm); return step >= 864e5 ? ymd(d) : pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+const laneColor = c => c === 1 ? '#6fd08c' : c === 0 || c === 2 ? '#f0c85a' : c === 3 ? '#7f8695' : '#ff8a80';
 function drawTL() {
   const cv = $('#tl'), s = pb.state, n = s && s.lanes ? s.lanes.length : 0, k = window.devicePixelRatio || 1;
-  const W = cv.clientWidth, H = 24 + Math.max(n, 1) * 24;
-  cv.style.height = H + 'px'; cv.width = W * k; cv.height = H * k;
-  const g = cv.getContext('2d'); g.scale(k, k); g.clearRect(0, 0, W, H);
-  if (!s || !s.open) { g.fillStyle = '#7f8695'; g.font = '13px Segoe UI'; g.textAlign = LANG === 'ar' ? 'right' : 'left'; g.fillText(t('pb.pick'), LANG === 'ar' ? W - 10 : 10, 30); return; }
-  const [a, b] = tlWindow(), x = tm => LBL + (W - LBL - 8) * (tm - a) / (b - a);
-  g.font = '11px Segoe UI'; g.fillStyle = '#7f8695';
-  const step = pb.span > 36e6 ? 72e5 : pb.span > 36e5 ? 36e5 : 9e5;
-  for (let tm = Math.ceil(a / step) * step; tm < b; tm += step) { const d = new Date(tm); g.fillText(pad(d.getHours()) + ':' + pad(d.getMinutes()), x(tm) - 14, 12); g.fillStyle = '#20242c'; g.fillRect(x(tm), 16, 1, H); g.fillStyle = '#7f8695'; }
+  const W = cv.clientWidth, H = RULER + Math.max(n, 1) * LANE + 6;
+  if (cv.height !== Math.round(H * k) || cv.width !== Math.round(W * k)) { cv.style.height = H + 'px'; cv.width = W * k; cv.height = H * k; }
+  const g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
+  g.font = '12px Segoe UI';
+  if (!s || !s.open) { g.fillStyle = '#7f8695'; g.textAlign = LANG === 'ar' ? 'right' : 'left'; g.fillText(t('pb.pick'), LANG === 'ar' ? W - 10 : 10, 34); return; }
+  const [a, b] = viewWindow(), TW = W - LBL - 8, x = tm => LBL + TW * (tm - a) / (b - a);
+  // ruler with adaptive major/minor ticks
+  g.fillStyle = '#15181e'; g.fillRect(LBL, 0, TW, RULER);
+  const major = STEPS.find(st => TW * st / (b - a) >= 80) || 864e5, minor = major / (major >= 36e5 ? 4 : 5);
+  const tz = new Date().getTimezoneOffset() * 6e4, al = st => Math.ceil((a - tz) / st) * st + tz;
+  g.fillStyle = '#2a2f39';
+  for (let tm = al(minor); tm < b; tm += minor) g.fillRect(x(tm), RULER - 5, 1, 5);
+  g.textAlign = 'center';
+  for (let tm = al(major); tm < b; tm += major) {
+    const d = new Date(tm), midnight = d.getHours() === 0 && d.getMinutes() === 0;
+    g.fillStyle = midnight ? '#7cc4ff' : '#20242c'; g.fillRect(x(tm), RULER, 1, H);
+    g.fillStyle = midnight ? '#7cc4ff' : '#a3a9b5'; g.fillText(midnight ? ymd(d) : fmtTick(tm, major), x(tm), 15);
+  }
+  // lanes
   s.lanes.forEach((l, i) => {
-    const y = 22 + i * 24;
-    g.fillStyle = '#c9ced8'; g.font = '12px Segoe UI'; g.textAlign = 'right'; g.fillText((l.label || '').slice(0, 24), LBL - 10, y + 13); g.textAlign = 'left';
-    g.fillStyle = '#262a33'; g.fillRect(LBL, y, W - LBL - 8, 18);
-    g.fillStyle = '#3fa45b';
-    for (const [s0, e0] of l.segs) { if (e0 < a || s0 > b) continue; const x0 = x(Math.max(s0, a)), x1 = x(Math.min(e0, b)); g.fillRect(x0, y, Math.max(1, x1 - x0), 18); }
+    const y = RULER + 4 + i * LANE, sel = pb.lane === i;
+    g.fillStyle = sel ? '#233046' : '#13161b'; g.fillRect(0, y - 2, LBL - 4, LANE - 2);
+    g.fillStyle = laneColor(l.code); g.beginPath(); g.arc(12, y + 11, 4, 0, 7); g.fill();
+    g.fillStyle = '#e6e8ec'; g.textAlign = 'left'; g.fillText((l.label || '').slice(0, 26), 22, y + 15);
+    g.fillStyle = '#1d2129'; g.fillRect(LBL, y, TW, LANE - 8);
+    g.fillStyle = sel ? '#55c072' : '#3fa45b';
+    for (const [s0, e0] of l.segs) { if (e0 < a || s0 > b) continue; const x0 = Math.max(LBL, x(s0)), x1 = Math.min(LBL + TW, x(e0)); g.fillRect(x0, y, Math.max(1.5, x1 - x0), LANE - 8); }
   });
-  g.fillStyle = '#ff5c5c'; g.fillRect(x(s.now) - 1, 14, 2, H);
+  // hover line + label
+  if (pb.hover != null && pb.hover > LBL) {
+    const ht = a + (b - a) * (pb.hover - LBL) / TW;
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(pb.hover, RULER, 1, H);
+    const lab = hms(new Date(ht)); g.font = '11px Segoe UI'; const w = g.measureText(lab).width + 10;
+    const lx = Math.min(W - w - 2, Math.max(LBL, pb.hover - w / 2));
+    g.fillStyle = '#2b313c'; g.fillRect(lx, 2, w, 18); g.fillStyle = '#e6e8ec'; g.textAlign = 'left'; g.fillText(lab, lx + 5, 15);
+  }
+  // cursor
+  const cur = pb.scrub ?? nowMs(), cx = x(cur);
+  if (cx >= LBL && cx <= LBL + TW) {
+    g.fillStyle = '#ff5c5c'; g.fillRect(cx - 1, RULER - 4, 2, H);
+    g.beginPath(); g.moveTo(cx - 6, RULER - 10); g.lineTo(cx + 6, RULER - 10); g.lineTo(cx, RULER - 2); g.fill();
+  }
+  const d = new Date(cur); $('#ptimeBig').textContent = hms(d); $('#pdateBig').textContent = ymd(d);
 }
+(function frame() { if (view === 'pb' && pb.open) drawTL(); requestAnimationFrame(frame); })();
 const cvs = $('#tl');
-function seekAt(e) { if (!pb.state || !pb.state.open) return; const r = cvs.getBoundingClientRect(), [a, b] = tlWindow(); const f = Math.min(1, Math.max(0, (e.clientX - r.left - LBL) / (r.width - LBL - 8))); const tm = a + f * (b - a); pb.state.now = tm; drawTL(); api('pb.seek', {t: Math.round(tm)}).catch(() => {}); }
-cvs.onmousedown = e => { pb.drag = true; seekAt(e); };
-window.addEventListener('mousemove', e => { if (pb.drag) seekAt(e); });
-window.addEventListener('mouseup', () => pb.drag = false);
-function pbLeave() { if (!pb.open) return; pb.open = false; clearInterval(pb.timer); api('pb.leave').catch(() => {}); pb.state = null; $('#pgrid').textContent = ''; drawTL(); }
+const tlTime = e => { const r = cvs.getBoundingClientRect(), [a, b] = viewWindow(); const f = Math.min(1, Math.max(0, (e.clientX - r.left - LBL) / (r.width - LBL - 8))); return a + f * (b - a); };
+cvs.onmousedown = e => {
+  if (!pb.open) return; const r = cvs.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (px < LBL) { const i = Math.floor((py - RULER - 4) / LANE); pb.lane = pb.lane === i ? -1 : i; return; } // select lane
+  if (py < RULER || e.button === 1 || e.shiftKey) { const [a] = viewWindow(); pb.pan = {x: e.clientX, a}; pb.follow = false; pb.center = a + pb.span / 2; return; } // pan
+  pb.follow = true; pb.scrub = tlTime(e); seekTo(pb.scrub, false);
+};
+window.addEventListener('mousemove', e => {
+  if (!pb.open) return; const r = cvs.getBoundingClientRect();
+  pb.hover = e.clientY >= r.top && e.clientY <= r.bottom ? e.clientX - r.left : null;
+  if (pb.pan) { const W = r.width - LBL - 8; pb.center = pb.pan.a + pb.span / 2 - (e.clientX - pb.pan.x) / W * pb.span; }
+  else if (pb.scrub != null) { pb.scrub = tlTime(e); seekTo(pb.scrub, false); }
+});
+window.addEventListener('mouseup', () => { if (pb.scrub != null) { seekTo(pb.scrub, true); pb.scrub = null; } if (pb.pan) { pb.pan = null; spanBtns(); } });
+cvs.addEventListener('wheel', e => { if (!pb.open) return; e.preventDefault(); const r = cvs.getBoundingClientRect(); zoom(e.deltaY > 0 ? 1.25 : 0.8, e.clientX - r.left); }, {passive: false});
+cvs.onmouseleave = () => pb.hover = null;
+window.addEventListener('keydown', e => {
+  if (view !== 'pb' || !pb.open || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) || document.querySelector('.modalbg')) return;
+  const m = {' ': () => $('#bPlay').click(), ArrowLeft: () => nudge(e.shiftKey ? -6e4 : -1e4), ArrowRight: () => nudge(e.shiftKey ? 6e4 : 1e4),
+    PageUp: () => segJump(-1), PageDown: () => segJump(1), '+': () => zoom(0.5), '=': () => zoom(0.5), '-': () => zoom(2), c: () => { pb.follow = true; spanBtns(); }};
+  if (LANG === 'ar' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { /* keep arrows = time direction on the (LTR) timeline */ }
+  const f = m[e.key]; if (f) { e.preventDefault(); f(); }
+});
+$('#bGo').onclick = () => { const v = $('#pgo').value; if (!v || !pb.open) return; const [h, mi, se] = v.split(':').map(Number); const d = new Date(nowMs()); d.setHours(h, mi, se || 0, 0); pb.follow = true; seekTo(d.getTime(), true); };
+
+function pbLeave() { if (!pb.open) return; pb.open = false; pb.base = {t: 0, at: 0}; pb.lane = -1; clearInterval(pb.timer); api('pb.leave').catch(() => {}); pb.state = null; $('#pgrid').textContent = ''; drawTL(); }
 
 // ---------- DEVICES ----------
 const dv = {list: [], sel: null, cams: [], q: '', cur: null, rec: {}};
@@ -670,7 +811,7 @@ async function manualRec(on) {
 $('#bRecStart').onclick = () => manualRec(true);
 $('#bRecStop').onclick = () => manualRec(false);
 async function devLoad() {
-  try { dv.list = await api('devices'); } catch (e) { return fail(e); }
+  try { dv.list = (await api('devices')) || []; } catch (e) { return fail(e); }
   const box = $('#dlist'); box.textContent = '';
   if (!dv.list.length) box.appendChild(el('div', 'sec', t('dev.none')));
   if (dv.sel) dv.sel = dv.list.find(d => d.id === dv.sel.id) || null;
@@ -726,6 +867,23 @@ $('#bRename').onclick = async () => {
 };
 $('#bGroupSel').onclick = async () => { const ids = [...document.querySelectorAll('#dcams input:checked')].map(x => x.dataset.id); if (!ids.length) return toast(t('dev.checkCams'), true); const n = await promptText(t('live.groupName')); if (!n) return; try { await api('saveGroup', {Name: n, Ids: ids}); toast(t('dev.groupOk', ids.length)); } catch (e) { fail(e); } };
 $('#bAddDev').onclick = () => devForm(null);
+$('#bDups').onclick = async () => {
+  let r; try { r = await api('duplicates'); } catch (e) { return fail(e); }
+  const box = col();
+  box.append(el('div', 'sec', t('dup.summary', r.total, r.identified)));
+  if (r.identified === 0) box.append(el('div', 'banner', t('dup.noIds')));
+  if (!r.groups.length) box.append(el('div', null, t('dup.none')));
+  for (const g of r.groups) {
+    const w = el('div'); w.style.borderTop = '1px solid var(--line)'; w.style.paddingTop = '8px';
+    const h = el('div', null, t('dup.kind.' + g.Kind) + ': '); const v = el('b', null, g.Value); v.style.direction = 'ltr'; h.append(v);
+    h.style.color = g.Kind === 'ip' ? 'var(--warn)' : 'var(--bad)'; w.append(h);
+    for (const c of g.Cams) w.append(el('div', 'sec', '• ' + c.Device + ' / ' + c.Channel + ' — ' + c.Label + (c.IP ? ' (' + c.IP + ')' : '')));
+    box.append(w);
+  }
+  box.append(el('div', 'sec', t('dup.note')));
+  box.style.maxHeight = '60vh'; box.style.overflow = 'auto';
+  await modal(t('dup.title'), box, [[t('ok'), null, true]]);
+};
 async function devForm(d) {
   d = d || {httpPort: 80, rtspPort: 554, clockAuto: true, clockOffsetMin: 180};
   const f = col();

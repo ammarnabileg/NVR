@@ -31,6 +31,7 @@ const (
 	RefCamModel    = "cam.model"
 	RefCamSerial   = "cam.serial"
 	RefCamFirmware = "cam.firmware"
+	RefCamMAC      = "cam.mac"
 )
 
 type Provider struct {
@@ -133,6 +134,7 @@ type inputProxyListXML struct {
 			Model    string `xml:"model"`
 			Serial   string `xml:"serialNumber"`
 			Firmware string `xml:"firmwareVersion"`
+			MAC      string `xml:"macAddress"`
 		} `xml:"sourceInputPortDescriptor"`
 	} `xml:"InputProxyChannel"`
 }
@@ -141,6 +143,11 @@ type inputProxyStatusXML struct {
 	Status []struct {
 		ID     string `xml:"id"`
 		Online string `xml:"online"`
+		// Some firmwares report the camera's identity in the status list;
+		// field names vary, so both common spellings are read.
+		MAC    string `xml:"macAddress"`
+		MAC2   string `xml:"sourceInputPortDescriptor>macAddress"`
+		Serial string `xml:"sourceInputPortDescriptor>serialNumber"`
 	} `xml:"InputProxyChannelStatus"`
 }
 
@@ -162,10 +169,13 @@ func (p *Provider) Channels(ctx context.Context, cfg provider.DeviceConfig) ([]p
 	}
 	complete := true
 	online := map[string]bool{}
+	statusMAC, statusSerial := map[string]string{}, map[string]string{}
 	var st inputProxyStatusXML
 	if err := c.do(ctx, "GET", "/ISAPI/ContentMgmt/InputProxy/channels/status", nil, &st); err == nil {
 		for _, s := range st.Status {
 			online[s.ID] = s.Online == "true"
+			statusMAC[s.ID] = firstNonEmpty(s.MAC, s.MAC2)
+			statusSerial[s.ID] = s.Serial
 		}
 	} else if ctx.Err() != nil {
 		return nil, false, ctx.Err()
@@ -202,8 +212,10 @@ func (p *Provider) Channels(ctx context.Context, cfg provider.DeviceConfig) ([]p
 		if ip == "" {
 			ip = src.Host
 		}
+		mac := NormalizeMAC(firstNonEmpty(src.MAC, statusMAC[ch.ID]))
 		for k, v := range map[string]string{RefCamIP: ip, RefCamPort: src.Port, RefCamProtocol: src.Protocol,
-			RefCamModel: src.Model, RefCamSerial: src.Serial, RefCamFirmware: src.Firmware} {
+			RefCamModel: src.Model, RefCamSerial: firstNonEmpty(src.Serial, statusSerial[ch.ID]), RefCamFirmware: src.Firmware,
+			RefCamMAC: mac} {
 			if v = strings.TrimSpace(v); v != "" {
 				refs[k] = v
 			}

@@ -86,3 +86,28 @@ var (
 	_ provider.RecordingReporter = (*Provider)(nil)
 	_ provider.ChannelManager    = (*Provider)(nil)
 )
+
+// NormalizeMAC returns aa:bb:cc:dd:ee:ff, or "" for anything that is not a
+// usable MAC (empty, all zeros, broadcast).
+func NormalizeMAC(s string) string {
+	var hexd []rune
+	for _, r := range strings.ToLower(s) {
+		if (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') {
+			hexd = append(hexd, r)
+		}
+	}
+	if len(hexd) != 12 {
+		return ""
+	}
+	h := string(hexd)
+	if h == "000000000000" || h == "ffffffffffff" {
+		return ""
+	}
+	return h[0:2] + ":" + h[2:4] + ":" + h[4:6] + ":" + h[6:8] + ":" + h[8:10] + ":" + h[10:12]
+}
+
+// RawGET returns a device answer with passwords scrubbed (diagnostics only).
+func RawGET(ctx context.Context, cfg provider.DeviceConfig, path string) (string, error) {
+	b, err := newClient(cfg).raw(ctx, "GET", path, nil)
+	return scrub(b), err
+}

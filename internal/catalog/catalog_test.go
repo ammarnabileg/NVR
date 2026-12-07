@@ -158,3 +158,32 @@ func TestTLSPinSurvivesSaveAndCanBeCleared(t *testing.T) {
 		t.Fatal("pin not cleared")
 	}
 }
+
+func TestDuplicatesAcrossNVRs(t *testing.T) {
+	s := newSvc(t)
+	a := &Device{Name: "NVR-A", Host: "10.0.0.1", Username: "u"}
+	b := &Device{Name: "NVR-B", Host: "10.0.0.2", Username: "u"}
+	s.SaveDevice(a, "pw")
+	s.SaveDevice(b, "pw")
+	ch := func(k, mac, ip string) provider.Channel {
+		return provider.Channel{Key: k, Online: true, Refs: map[string]string{"cam.mac": mac, "cam.ip": ip, "cam.port": "8000"}}
+	}
+	s.MergeChannels(a.ID, []provider.Channel{ch("ip:1", "aa:bb:cc:00:00:01", "192.168.1.10"), ch("ip:2", "aa:bb:cc:00:00:02", "192.168.1.11")}, true)
+	s.MergeChannels(b.ID, []provider.Channel{ch("ip:1", "aa:bb:cc:00:00:01", "192.168.1.10"), ch("ip:2", "", "192.168.1.11")}, true)
+	gs, err := s.Duplicates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := map[string]int{}
+	for _, g := range gs {
+		kinds[g.Kind]++
+		if len(g.Cameras) != 2 {
+			t.Fatalf("group %+v", g)
+		}
+	}
+	// same MAC on both NVRs (definite); .11 shares only the IP (possible);
+	// the .10 IP group is not repeated because MAC already proves it.
+	if kinds["mac"] != 1 || kinds["ip"] != 1 || len(gs) != 2 {
+		t.Fatalf("%+v", gs)
+	}
+}

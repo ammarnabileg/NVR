@@ -105,6 +105,11 @@ func main() {
 	case "rec":
 		st := p.RecordingStatus(ctx, cfg, findCh(), time.Now())
 		fmt.Printf("state=%s lastEnd=%s err=%v\n", st.State, st.LastEnd.Local().Format("15:04:05"), st.Err)
+	case "raw": // dump what the NVR reports about its channels (passwords scrubbed)
+		for _, path := range []string{"/ISAPI/ContentMgmt/InputProxy/channels", "/ISAPI/ContentMgmt/InputProxy/channels/status"} {
+			b, err := hikvision.RawGET(ctx, cfg, path)
+			fmt.Printf("===== %s (err=%v)\n%s\n", path, err, b)
+		}
 	case "recdiag":
 		for _, c := range p.DiagnoseRecording(ctx, cfg, findCh()) {
 			fmt.Printf("[%s] %-14s %s\n", strings.ToUpper(string(c.Status)), c.ID, c.Detail)

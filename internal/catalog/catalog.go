@@ -429,3 +429,62 @@ func (s *Service) Layouts() ([]Layout, error) {
 	}
 	return out, nil
 }
+
+// DupGroup is a set of channels that appear to be the same physical camera.
+type DupGroup struct {
+	Kind    string   `json:"kind"` // mac | serial (definite) | ip (possible)
+	Value   string   `json:"value"`
+	Cameras []Camera `json:"cameras"`
+}
+
+// Duplicates finds channels, on the same or different NVRs, that point to
+// the same camera. MAC and serial matches are definite; an identical IP is
+// only "possible" because branches on separate networks can reuse
+// addresses. Cameras marked unavailable are ignored.
+func (s *Service) Duplicates() ([]DupGroup, error) {
+	cams, err := s.Search("", 0)
+	if err != nil {
+		return nil, err
+	}
+	type key struct{ kind, v string }
+	groups := map[key][]Camera{}
+	var order []key
+	add := func(k key, c Camera) {
+		if k.v == "" {
+			return
+		}
+		if _, ok := groups[k]; !ok {
+			order = append(order, k)
+		}
+		groups[k] = append(groups[k], c)
+	}
+	for _, c := range cams {
+		if !c.Available {
+			continue
+		}
+		add(key{"mac", strings.ToLower(c.Refs["cam.mac"])}, c)
+		add(key{"serial", strings.ToUpper(strings.TrimSpace(c.Refs["cam.serial"]))}, c)
+		if ip := strings.TrimSpace(c.Refs["cam.ip"]); ip != "" {
+			add(key{"ip", ip + ":" + c.Refs["cam.port"]}, c)
+		}
+	}
+	var out []DupGroup
+	seen := map[string]bool{} // do not repeat an ip group already proven by mac/serial
+	for _, k := range order {
+		g := groups[k]
+		if len(g) < 2 {
+			continue
+		}
+		ids := make([]string, len(g))
+		for i, c := range g {
+			ids[i] = c.ID
+		}
+		sig := strings.Join(ids, ",")
+		if k.kind == "ip" && seen[sig] {
+			continue
+		}
+		seen[sig] = true
+		out = append(out, DupGroup{Kind: k.kind, Value: k.v, Cameras: g})
+	}
+	return out, nil
+}

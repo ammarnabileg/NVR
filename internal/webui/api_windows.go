@@ -156,6 +156,32 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 				Online: c.Online, Available: c.Available})
 		}
 		return out, nil
+	case "duplicates":
+		gs, err := a.Cat.Duplicates()
+		if err != nil {
+			return nil, err
+		}
+		type cam struct{ ID, Label, Device, Channel, IP, MAC, Serial string }
+		type grp struct {
+			Kind, Value string
+			Cams        []cam
+		}
+		out := []grp{}
+		withMAC := 0
+		all, _ := a.Cat.Search("", 0)
+		for _, c := range all {
+			if c.Refs["cam.mac"] != "" || c.Refs["cam.serial"] != "" {
+				withMAC++
+			}
+		}
+		for _, g := range gs {
+			x := grp{Kind: g.Kind, Value: g.Value}
+			for _, c := range g.Cameras {
+				x.Cams = append(x.Cams, cam{c.ID, c.Label(), c.DeviceName, c.ChannelKey, c.Refs["cam.ip"], c.Refs["cam.mac"], c.Refs["cam.serial"]})
+			}
+			out = append(out, x)
+		}
+		return map[string]any{"groups": out, "total": len(all), "identified": withMAC}, nil
 	case "recDiag":
 		return a.recDiag(str("id"))
 	case "recStatus":
