@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"mime"
-	"mime/multipart"
 	"net/http"
 	"strconv"
 	"strings"
@@ -83,31 +82,92 @@ func (p *Provider) Events(ctx context.Context, cfg provider.DeviceConfig, out ch
 // send bare concatenated XML documents instead of proper parts.
 func readAlertStream(contentType string, body io.Reader, clk wireClock, emit func(provider.DeviceEvent)) error {
 	_, params, _ := mime.ParseMediaType(contentType)
-	if b := params["boundary"]; b != "" {
-		mr := multipart.NewReader(body, b)
+	br := bufio.NewReaderSize(body, 64<<10)
+	if bd := params["boundary"]; bd != "" {
+		// Own part reader: each part is delivered as soon as its
+		// Content-Length bytes arrive. mime/multipart waits for the NEXT
+		// boundary, which on a live stream delays every event until the
+		// following one, and loses the last part when the NVR closes the
+		// connection without a closing boundary (seen on DS-9664NI-I16).
+		return readParts(br, "--"+bd, clk, emit)
+	}
+	return scanAlerts(br, clk, emit)
+}
+
+func readParts(br *bufio.Reader, delim string, clk wireClock, emit func(provider.DeviceEvent)) error {
+	eof := func(err error) error {
+		if errors.Is(err, io.EOF) {
+			return io.ErrUnexpectedEOF // stream must not end
+		}
+		return err
+	}
+	for {
+		// find the delimiter line
+		line, err := br.ReadString('\n')
+		if err != nil {
+			return eof(err)
+		}
+		if !strings.HasPrefix(strings.TrimSpace(line), delim) {
+			continue
+		}
+		// part headers
+		var ct string
+		n := -1
 		for {
-			part, err := mr.NextPart()
+			h, err := br.ReadString('\n')
 			if err != nil {
-				if errors.Is(err, io.EOF) {
-					return io.ErrUnexpectedEOF // stream must not end
-				}
-				return err
+				return eof(err)
 			}
-			ct := part.Header.Get("Content-Type")
-			data, err := io.ReadAll(io.LimitReader(part, 1<<20))
-			if err != nil {
-				return err
+			h = strings.TrimSpace(h)
+			if h == "" {
+				break
 			}
-			if ct != "" && !strings.Contains(ct, "xml") {
-				continue // pictures / JSON
-			}
-			if e, ok := parseAlert(data, clk); ok {
-				emit(e)
+			k, v, _ := strings.Cut(h, ":")
+			switch strings.ToLower(strings.TrimSpace(k)) {
+			case "content-type":
+				ct = strings.TrimSpace(v)
+			case "content-length":
+				n, _ = strconv.Atoi(strings.TrimSpace(v))
 			}
 		}
+		var data []byte
+		if n >= 0 && n <= 8<<20 {
+			data = make([]byte, n)
+			if _, err := io.ReadFull(br, data); err != nil {
+				return eof(err)
+			}
+		} else { // no length: read up to the next delimiter line
+			var sb strings.Builder
+			for {
+				pk, err := br.Peek(len(delim))
+				if err == nil && string(pk) == delim {
+					break
+				}
+				l, err := br.ReadString('\n')
+				sb.WriteString(l)
+				if err != nil {
+					if e, ok := parseAlert([]byte(sb.String()), clk); ok {
+						emit(e)
+					}
+					return eof(err)
+				}
+				if sb.Len() > 8<<20 {
+					break
+				}
+			}
+			data = []byte(sb.String())
+		}
+		if ct != "" && !strings.Contains(ct, "xml") {
+			continue // pictures / JSON
+		}
+		if e, ok := parseAlert(data, clk); ok {
+			emit(e)
+		}
 	}
-	// fallback: scan for <EventNotificationAlert ...>...</EventNotificationAlert>
-	br := bufio.NewReaderSize(body, 64<<10)
+}
+
+// scanAlerts: firmwares that send bare concatenated XML documents.
+func scanAlerts(br *bufio.Reader, clk wireClock, emit func(provider.DeviceEvent)) error {
 	var buf strings.Builder
 	for {
 		line, err := br.ReadString('\n')

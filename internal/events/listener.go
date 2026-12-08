@@ -75,6 +75,7 @@ func (l *Listener) run(ctx context.Context, deviceID string) {
 	wasUp := true
 	var started time.Time
 	for ctx.Err() == nil {
+		got := 0 // events received on this connection
 		d, err := l.Cat.Device(deviceID)
 		if err != nil {
 			return
@@ -106,6 +107,7 @@ func (l *Listener) run(ctx context.Context, deviceID string) {
 			for {
 				select {
 				case e := <-ch:
+					got++
 					if !e.Active || e.Type == "heartbeat" {
 						continue // ends of conditions and keep-alives are not new events
 					}
@@ -120,6 +122,18 @@ func (l *Listener) run(ctx context.Context, deviceID string) {
 		}
 		if ctx.Err() != nil {
 			return
+		}
+		if got > 0 && errors.Is(err, io.ErrUnexpectedEOF) {
+			// Some firmwares (DS-9664NI-I16 V4.61.025) close the stream after
+			// a burst of events. That is normal: reconnect at once so the next
+			// event is not missed, and keep showing the device as connected.
+			backoff = 5 * time.Second
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Second):
+			}
+			continue
 		}
 		if errors.Is(err, io.ErrUnexpectedEOF) && time.Since(started) < 15*time.Second {
 			// device answers 200 then closes at once: it is refusing to push

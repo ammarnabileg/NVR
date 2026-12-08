@@ -1,6 +1,8 @@
 package hikvision
 
 import (
+	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +18,7 @@ const alertPart = `<EventNotificationAlert version="2.0" xmlns="http://www.isapi
 </EventNotificationAlert>`
 
 func TestReadAlertStreamMultipart(t *testing.T) {
-	body := "--boundary\r\nContent-Type: application/xml; charset=\"UTF-8\"\r\nContent-Length: 10\r\n\r\n" + alertPart +
+	body := "--boundary\r\nContent-Type: application/xml; charset=\"UTF-8\"\r\nContent-Length: " + strconv.Itoa(len(alertPart)) + "\r\n\r\n" + alertPart +
 		"\r\n--boundary\r\nContent-Type: image/jpeg\r\n\r\nJPEGDATA\r\n--boundary\r\nContent-Type: application/xml\r\n\r\n" +
 		strings.Replace(strings.Replace(alertPart, "linedetection", "videoloss", 2), "active</eventState>", "inactive</eventState>", 1) + "\r\n--boundary--\r\n"
 	var got []provider.DeviceEvent
@@ -44,5 +46,25 @@ func TestReadAlertStreamBareXML(t *testing.T) {
 	_ = readAlertStream("application/xml", strings.NewReader(alertPart+"\n"+alertPart+"\n"), wireClock{}, func(e provider.DeviceEvent) { got = append(got, e) })
 	if len(got) != 2 {
 		t.Fatalf("%d", len(got))
+	}
+}
+
+// Real capture from DS-9664NI-I16 V4.61.025: LF line endings, correct
+// Content-Length, and the NVR closes without a closing boundary. Both parts
+// (including the last) must be delivered.
+func TestReadAlertStreamField(t *testing.T) {
+	f, err := os.Open("testdata/alertstream_DS-9664NI-I16.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	var got []provider.DeviceEvent
+	readAlertStream(`multipart/mixed;boundary=boundary`, f, wireClock{offset: 3 * time.Hour}, func(e provider.DeviceEvent) { got = append(got, e) })
+	if len(got) != 2 {
+		t.Fatalf("want 2 events, got %+v", got)
+	}
+	e := got[0]
+	if e.Type != "vmd" || !e.Active || e.Channel != "1" || e.Detail != "Motion alarm" || !e.Time.Equal(time.Date(2026, 12, 8, 13, 6, 2, 0, time.UTC)) {
+		t.Fatalf("%+v", e)
 	}
 }
