@@ -56,7 +56,7 @@ var methodPerm = map[string]auth.Perm{
 	"devices": auth.PermDevices, "saveDevice": auth.PermDevices, "deleteDevice": auth.PermDevices,
 	"testDevice": auth.PermDevices, "syncDevice": auth.PermDevices, "resetPin": auth.PermDevices,
 	"diag": auth.PermDiag, "exportDiag": auth.PermDiag,
-	"recStatus": auth.PermDevices, "recDiag": auth.PermDevices, "duplicates": auth.PermDevices, "mediaHealth": auth.PermLive,
+	"recStatus": auth.PermDevices, "recDiag": auth.PermDevices, "duplicates": auth.PermDevices, "mediaHealth": auth.PermLive, "perf": auth.PermDiag, "dash": auth.PermDiag,
 	"health.status": auth.PermDiag, "health.list": auth.PermDiag, "health.get": auth.PermDiag, "health.export": auth.PermDiag,
 	"health.settings": auth.PermDevices, "renameOnDevice": auth.PermDevices, "manualRecord": auth.PermDevices,
 }

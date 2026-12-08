@@ -5,12 +5,12 @@
 <title>NVR</title>
 <style>
 :root{
-  --bg:#0e1014;--panel:#13161b;--bar:#15181e;--line:#242832;--line2:#2c313c;
-  --text:#e6e8ec;--muted:#a3a9b5;--dim:#7f8695;--accent:#7cc4ff;--accentBg:#233046;
-  --ok:#6fd08c;--warn:#f0c85a;--bad:#ff8a80;--rec:#3fa45b;--gap:#262a33;--btn:#2f6fb0;
+  --bg:#060f1c;--panel:#0b182b;--bar:#0a1626;--line:#16304f;--line2:#1e3d63;
+  --text:#e6eefb;--muted:#9db0cb;--dim:#6f86a6;--accent:#35a7ff;--accentBg:#0f3a66;
+  --ok:#2fd27a;--warn:#f2c94c;--bad:#ff6b6b;--rec:#2fbf71;--gap:#15263d;--btn:#1f86e0;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+html,body{margin:0;height:100%;background:radial-gradient(1200px 600px at 70% -10%,#0f2747 0%,transparent 60%),var(--bg);color:var(--text);
   font-family:"Segoe UI","Tahoma",sans-serif;font-size:14px;overflow:hidden;user-select:none}
 button,input,select{font-family:inherit;font-size:14px;color:var(--text)}
 button{cursor:pointer;height:34px;padding:0 14px;border-radius:7px;border:1px solid var(--line2);background:var(--bar)}
@@ -86,6 +86,25 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
 .hcard b{font-size:26px}.hcard span{font-size:12px;color:var(--muted)}.hcard.bad b{color:var(--bad)}.hcard.warn b{color:var(--warn)}.hcard.ok b{color:var(--ok)}
 .sev{font-weight:700}.sev.critical{color:var(--bad)}.sev.high{color:#ffa35c}.sev.warn{color:var(--warn)}.sev.info{color:var(--dim)}
 .mini.on{background:var(--accentBg);border-color:var(--accent)}
+.panel{background:linear-gradient(180deg,rgba(15,35,62,.85),rgba(9,22,40,.9));border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 0 0 1px rgba(53,167,255,.06) inset,0 8px 24px rgba(0,0,0,.25)}
+.panel canvas{width:100%;display:block}
+td,.kpi b{unicode-bidi:isolate}
+.panel h4{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:linear-gradient(180deg,rgba(17,40,70,.9),rgba(10,24,43,.95));border:1px solid var(--line2);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:2px}
+.kpi .kh{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12.5px}
+.kpi .kh i svg{width:20px;height:20px;fill:none;stroke:var(--accent);stroke-width:1.8}
+.kpi b{font-size:26px;letter-spacing:.3px}.kpi small{color:var(--dim);font-size:11.5px}
+.kpi.ok b{color:var(--ok)}.kpi.bad b{color:var(--bad)}.kpi.warn b{color:var(--warn)}
+.kpi.ok{border-color:#1c4d3a}.kpi.bad{border-color:#5a2430}.kpi.warn{border-color:#5a4a1c}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
+.alert{border:1px solid var(--line2);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;background:rgba(10,24,43,.8)}
+.alert.critical{border-color:#6b2633}.alert.critical b{color:var(--bad)}.alert.high b{color:#ffa35c}.alert.warn b{color:var(--warn)}.alert small{color:var(--dim)}
+.bar{height:8px;background:#122741;border-radius:4px;overflow:hidden;min-width:90px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#1f86e0,#36d1dc)}
+.scrollmain{overflow:auto}
+nav button{display:inline-flex;align-items:center;gap:6px}
+nav button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+header{background:linear-gradient(180deg,#0b1a2e,#081424)}
 .mini{height:24px;padding:0 8px;font-size:12px;border-radius:5px}
 .langBtn{border:none;background:transparent;color:var(--accent);height:30px;padding:0 8px}
 #meBtn{height:32px}
@@ -117,12 +136,15 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
     <span data-i="app"></span>
   </div>
   <nav>
-    <button data-v="live" data-perm="live" data-i="nav.live"></button>
-    <button data-v="pb" data-perm="playback" data-i="nav.pb"></button>
-    <button data-v="dev" data-perm="devices" data-i="nav.dev"></button>
-    <button data-v="users" data-perm="users" data-i="nav.users"></button>
-    <button data-v="health" data-perm="diag" data-i="nav.health"></button>
-    <button data-v="diag" data-perm="diag" data-i="nav.diag"></button>
+    <button data-v="dash" data-perm="diag"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span data-i="nav.dash"></span></button>
+    <button data-v="live" data-perm="live"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg><span data-i="nav.live"></span></button>
+    <button data-v="pb" data-perm="playback"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/></svg><span data-i="nav.pb"></span></button>
+    <button data-v="dev" data-perm="devices"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/></svg><span data-i="nav.dev"></span></button>
+    <button data-v="health" data-perm="diag"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span data-i="nav.health"></span></button>
+    <button data-v="storage" data-perm="diag"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg><span data-i="nav.storage"></span></button>
+    <button data-v="perf" data-perm="diag"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span data-i="nav.perf"></span></button>
+    <button data-v="users" data-perm="users"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0114 0M17 11a3 3 0 100-6M22 21a6 6 0 00-5-5.9"/></svg><span data-i="nav.users"></span></button>
+    <button data-v="diag" data-perm="diag"><svg viewBox="0 0 24 24"><path d="M14 7l3-3 3 3-3 3M17 4v7a6 6 0 01-12 0V4"/></svg><span data-i="nav.diag"></span></button>
   </nav>
   <div class="hstat">
     <span id="hdev"></span><span class="clock" id="hclock"></span>
@@ -130,6 +152,48 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
     <button id="meBtn" title=""></button>
   </div>
 </header>
+
+<!-- DASHBOARD -->
+<section class="view" id="v-dash">
+  <main class="scrollmain" style="gap:12px">
+    <div class="row"><span class="sec grow" id="dMeta"></span><span class="sec" id="dSess"></span><button id="dRefresh" data-i="dash.refresh"></button><button class="primary" id="dRun" data-i="health.run"></button></div>
+    <div class="kpis" id="dKpi"></div>
+    <div class="g2">
+      <div class="panel"><h4 data-i="dash.chart7"></h4><canvas id="dChart"></canvas><div class="legend"><span><i style="background:#2fbf71"></i><span data-i="dash.lgOk"></span></span><span><i style="background:#f2c94c"></i><span data-i="dash.lgPart"></span></span><span><i style="background:#ef5350"></i><span data-i="dash.lgNone"></span></span></div></div>
+      <div class="panel"><h4 data-i="dash.urgent"></h4><div class="list" id="dAlerts" style="max-height:230px"></div></div>
+    </div>
+    <div class="g2">
+      <div class="panel"><h4 data-i="dash.branches"></h4><div class="scroll" style="max-height:300px"><table><thead><tr><th>#</th><th data-i="dash.branch"></th><th data-i="dash.online"></th><th data-i="dash.offline"></th><th data-i="dash.noRec"></th><th data-i="health.c.minDays"></th><th></th></tr></thead><tbody id="dBranches"></tbody></table></div></div>
+      <div class="panel"><h4 data-i="dash.vendors"></h4><canvas id="dDonut"></canvas><div class="sec" data-i="dash.vendorsNote"></div></div>
+    </div>
+  </main>
+</section>
+
+<!-- STORAGE -->
+<section class="view" id="v-storage">
+  <main class="scrollmain" style="gap:12px">
+    <div class="row"><span style="font-size:18px;font-weight:700" data-i="nav.storage"></span><span class="sec grow" id="sMeta"></span><button id="sRefresh" data-i="dash.refresh"></button></div>
+    <div class="kpis" id="sKpi"></div>
+    <div class="panel"><h4 data-i="st.devices"></h4><div class="scroll" style="max-height:34vh"><table><thead><tr><th data-i="health.col.device"></th><th data-i="st.total"></th><th data-i="st.used"></th><th></th><th data-i="st.disks"></th><th data-i="health.c.minDays"></th><th data-i="st.oldest"></th><th data-i="col.status"></th></tr></thead><tbody id="sDev"></tbody></table></div></div>
+    <div class="panel"><h4 id="sDiskTitle" data-i="st.pick"></h4><table><thead><tr><th data-i="st.disk"></th><th data-i="col.status"></th><th data-i="st.total"></th><th data-i="st.used"></th><th data-i="st.temp"></th></tr></thead><tbody id="sDisks"></tbody></table><div class="sec" data-i="st.note"></div></div>
+  </main>
+</section>
+
+<!-- PERFORMANCE -->
+<section class="view" id="v-perf">
+  <main class="scrollmain" style="gap:12px">
+    <div class="row"><span style="font-size:18px;font-weight:700" data-i="nav.perf"></span><span class="sec grow" data-i="pf.hint"></span></div>
+    <div class="kpis" id="pKpi"></div>
+    <div class="g2">
+      <div class="panel"><h4 data-i="pf.cpuChart"></h4><canvas id="pCpu"></canvas><div class="legend"><span><i style="background:#1f9bff"></i><span data-i="pf.cpu"></span></span><span><i style="background:#9b7bff"></i><span data-i="pf.appCpu"></span></span></div></div>
+      <div class="panel"><h4 data-i="pf.netChart"></h4><canvas id="pNet"></canvas></div>
+    </div>
+    <div class="g2">
+      <div class="panel" style="grid-column:span 2"><h4 data-i="pf.perStream"></h4><div class="scroll" style="max-height:34vh"><table><thead><tr><th data-i="col.camera"></th><th data-i="pf.res"></th><th>FPS</th><th>Codec</th><th data-i="pf.type"></th><th data-i="pf.decoder"></th><th data-i="pf.bitrate"></th><th data-i="pf.buffer"></th><th data-i="pf.dropsCol"></th></tr></thead><tbody id="pStreams"></tbody></table></div></div>
+    </div>
+    <div class="panel"><h4 data-i="pf.tips"></h4><div class="list" id="pTips"></div></div>
+  </main>
+</section>
 
 <!-- LIVE -->
 <section class="view" id="v-live">
@@ -280,7 +344,23 @@ const I18N = {
     search: 'بحث', 'search.ph': 'كاميرا، جهاز أو مجموعة', 'live.groups': 'المجموعات والتوزيعات المحفوظة',
     'live.treeHint': 'الأجهزة — «الكل» يعرض كل كاميرات الجهاز. اسحب كاميرا إلى أي مربع، واسحب شريط أي مربع لنقله أو تبديله', 'live.layout': 'التوزيع',
     'live.clear': 'تفريغ المربع', 'live.zoom': 'تكبير المربع', 'live.saveLayout': 'حفظ التوزيع', 'live.saveGroup': 'حفظ كمجموعة',
-    'nav.health': 'صحة النظام', 'health.run': 'تشغيل الفحص الآن', 'health.running': 'جارٍ الفحص… {0} من {1} كاميرا', 'health.failed': 'فشل الفحص',
+    'nav.dash': 'لوحة التحكم', 'nav.storage': 'التخزين', 'nav.perf': 'الأداء',
+    'dash.cams': 'إجمالي الكاميرات', 'dash.online': 'متصلة', 'dash.offline': 'غير متصلة', 'dash.recording': 'تسجّل (آخر 24س)', 'dash.issues': 'مشاكل حرجة/عالية', 'dash.req': 'المطلوب {0} يومًا',
+    'dash.needReport': 'شغّل فحص صحة النظام أولًا', 'dash.chart7': 'حالة التسجيل خلال آخر 7 أيام', 'dash.lgOk': 'تسجيل سليم', 'dash.lgPart': 'تسجيل متقطع/بالحركة', 'dash.lgNone': 'لا تسجيل/مفصولة',
+    'dash.noHistory': 'تظهر هنا بعد أول تقرير يومي', 'dash.urgent': 'التنبيهات العاجلة', 'dash.branches': 'حالة الفروع والأجهزة', 'dash.branch': 'الجهاز / الفرع', 'dash.noRec': 'لا تسجل',
+    'dash.vendors': 'توزيع أنواع الأجهزة', 'dash.devicesW': 'جهاز', 'dash.vendorsNote': 'الأنواع المدعومة حاليًا: Hikvision. Dahua وONVIF وUniview في الخطة.',
+    'dash.refresh': 'تحديث', 'dash.started': 'بدأ الفحص — يظهر في «صحة النظام»', 'dash.sessions': 'جلسات مفتوحة: لايف {0} · مراجعة {1}',
+    'st.total': 'إجمالي السعة', 'st.used': 'المستخدمة', 'st.disks': 'عدد الهاردات', 'st.bad': 'هاردات بها مشكلة', 'st.days': 'يوم', 'st.devices': 'أجهزة التسجيل', 'st.oldest': 'أقدم تسجيل',
+    'st.healthy': 'سليم', 'st.pick': 'اختر جهازًا لعرض هارداته', 'st.disksOf': 'هاردات {0}', 'st.disk': 'الهارد', 'st.temp': 'الحرارة / RAID', 'st.na': 'غير متاح',
+    'st.note': 'الحرارة وحالة RAID وسرعة الكتابة لا تُقرأ بعد من الجهاز؛ ستضاف بعد التحقق من دعم الـFirmware لها. الأرقام من آخر تقرير صحة.', 'st.meta': 'من تقرير {0}',
+    'pf.hint': 'قيم مقاسة فعلًا من هذا الكمبيوتر، تتحدث كل 1.5 ثانية. افتح اللايف أو المراجعة أولًا ثم ادخل هنا: يبقى البث شغالًا في الخلفية أثناء القياس.', 'pf.cpu': 'المعالج (الجهاز)', 'pf.app': 'البرنامج {0}%', 'pf.appCpu': 'البرنامج',
+    'pf.gpuNa': 'لا يُقاس دون أدوات المصنّع', 'pf.ram': 'الذاكرة', 'pf.net': 'الوارد من الأجهزة', 'pf.streams': 'البث النشط', 'pf.hw': 'فك ترميز بالكرت', 'pf.drops': 'إطارات مفقودة',
+    'pf.cpuChart': 'استهلاك المعالج', 'pf.netChart': 'الوارد من أجهزة التسجيل (Mbps)', 'pf.perStream': 'أداء كل بث', 'pf.res': 'الدقة', 'pf.type': 'النوع', 'pf.decoder': 'فك الترميز',
+    'pf.bitrate': 'المعدل', 'pf.buffer': 'المخزن', 'pf.dropsCol': 'فك/عرض/انتظار', 'pf.q.sub': 'Sub', 'pf.q.main': 'Main', 'pf.q.playback': 'مراجعة', 'pf.noStreams': 'لا يوجد بث مفتوح الآن',
+    'pf.tips': 'اقتراحات مبنية على القياس', 'pf.tipNone': 'لا اقتراحات حاليًا.', 'pf.tipNoHw': 'كل البث يُفك بالمعالج: هذا الجهاز بلا كرت شاشة يدعم فك الترميز. استخدم محطة بكرت شاشة.',
+    'pf.tipMain': 'أكثر من 4 كاميرات مفتوحة وبعضها Main stream: استخدم Sub stream في الشبكة.', 'pf.tip265': 'بث H.265 يُفك بالمعالج: أثقل بكثير من H.264. اجعل الـSub stream على الكاميرات H.264.',
+    'pf.tipCpu': 'المعالج فوق 85%: قلّل عدد الكاميرات المعروضة أو انقل البرنامج لمحطة أقوى.',
+    'nav.health': 'صحة التسجيل', 'health.run': 'تشغيل الفحص الآن', 'health.running': 'جارٍ الفحص… {0} من {1} كاميرا', 'health.failed': 'فشل الفحص',
     'health.history': 'التقارير السابقة', 'health.export': 'تصدير التقرير (للطباعة / الجهات الرقابية)', 'health.exported': 'حُفظ على سطح المكتب: {0}',
     'health.settings': 'الإعدادات', 'health.reqDays': 'أيام الحفظ المطلوبة (الامتثال)', 'health.hour': 'وقت الفحص اليومي التلقائي',
     'health.limits': 'يعمل الفحص التلقائي ما دام البرنامج مفتوحًا. لا يكشف التقرير بعد: تغطية الكاميرا (يحتاج محرك الأحداث)، وكلمات المرور الافتراضية (لا نجرّب كلمات مرور على الأجهزة عمدًا)، وإعداد «الكتابة فوق القديم» مباشرة.',
@@ -365,7 +445,23 @@ const I18N = {
     search: 'Search', 'search.ph': 'Camera, device or group', 'live.groups': 'Groups and saved layouts',
     'live.treeHint': 'Devices — “All” shows every camera of a device. Drag a camera onto any tile; drag a tile’s title bar to move or swap it', 'live.layout': 'Layout',
     'live.clear': 'Clear tile', 'live.zoom': 'Zoom tile', 'live.saveLayout': 'Save layout', 'live.saveGroup': 'Save as group',
-    'nav.health': 'System health', 'health.run': 'Run check now', 'health.running': 'Checking… {0} of {1} cameras', 'health.failed': 'Check failed',
+    'nav.dash': 'Dashboard', 'nav.storage': 'Storage', 'nav.perf': 'Performance',
+    'dash.cams': 'Total cameras', 'dash.online': 'Online', 'dash.offline': 'Offline', 'dash.recording': 'Recording (24h)', 'dash.issues': 'Critical/high issues', 'dash.req': 'required {0} days',
+    'dash.needReport': 'Run a system health check first', 'dash.chart7': 'Recording status, last 7 days', 'dash.lgOk': 'Healthy', 'dash.lgPart': 'Partial / motion', 'dash.lgNone': 'Not recording / offline',
+    'dash.noHistory': 'Appears after the first daily report', 'dash.urgent': 'Urgent alerts', 'dash.branches': 'Branches and devices', 'dash.branch': 'Device / branch', 'dash.noRec': 'Not recording',
+    'dash.vendors': 'Device brands', 'dash.devicesW': 'devices', 'dash.vendorsNote': 'Supported today: Hikvision. Dahua, ONVIF and Uniview are planned.',
+    'dash.refresh': 'Refresh', 'dash.started': 'Check started — see System health', 'dash.sessions': 'Open sessions: live {0} · playback {1}',
+    'st.total': 'Total capacity', 'st.used': 'Used', 'st.disks': 'Disks', 'st.bad': 'Disks with problems', 'st.days': 'days', 'st.devices': 'Recorders', 'st.oldest': 'Oldest recording',
+    'st.healthy': 'Healthy', 'st.pick': 'Choose a device to see its disks', 'st.disksOf': 'Disks of {0}', 'st.disk': 'Disk', 'st.temp': 'Temp / RAID', 'st.na': 'n/a',
+    'st.note': 'Temperature, RAID state and write speed are not read from the device yet; they will be added once firmware support is verified. Figures come from the latest health report.', 'st.meta': 'from report {0}',
+    'pf.hint': 'Measured on this computer, refreshed every 1.5 s. Open Live or Playback first, then come here: streams keep running in the background while measured.', 'pf.cpu': 'CPU (machine)', 'pf.app': 'app {0}%', 'pf.appCpu': 'App',
+    'pf.gpuNa': 'not measurable without vendor tools', 'pf.ram': 'Memory', 'pf.net': 'Incoming from devices', 'pf.streams': 'Active streams', 'pf.hw': 'Hardware decode', 'pf.drops': 'Dropped frames',
+    'pf.cpuChart': 'CPU usage', 'pf.netChart': 'Incoming from recorders (Mbps)', 'pf.perStream': 'Per-stream performance', 'pf.res': 'Resolution', 'pf.type': 'Type', 'pf.decoder': 'Decoder',
+    'pf.bitrate': 'Bitrate', 'pf.buffer': 'Buffer', 'pf.dropsCol': 'decode/display/wait', 'pf.q.sub': 'Sub', 'pf.q.main': 'Main', 'pf.q.playback': 'Playback', 'pf.noStreams': 'No stream open now',
+    'pf.tips': 'Suggestions from measurements', 'pf.tipNone': 'No suggestions right now.', 'pf.tipNoHw': 'Every stream is decoded on the CPU: this machine has no GPU decoder. Use a workstation with a graphics card.',
+    'pf.tipMain': 'More than 4 cameras open and some on main stream: use sub stream in the grid.', 'pf.tip265': 'H.265 decoded on the CPU is much heavier than H.264. Set camera sub streams to H.264.',
+    'pf.tipCpu': 'CPU above 85%: show fewer cameras or move to a stronger workstation.',
+    'nav.health': 'Recording health', 'health.run': 'Run check now', 'health.running': 'Checking… {0} of {1} cameras', 'health.failed': 'Check failed',
     'health.history': 'Previous reports', 'health.export': 'Export report (print / regulators)', 'health.exported': 'Saved to Desktop: {0}',
     'health.settings': 'Settings', 'health.reqDays': 'Required retention days (compliance)', 'health.hour': 'Daily automatic check time',
     'health.limits': 'The daily check runs while the app is open. Not yet covered: camera tampering (needs the event engine), default passwords (we deliberately never try passwords on devices), the overwrite setting itself.',
@@ -527,7 +623,7 @@ function enter(s) {
   $('#meBtn').textContent = s.user.username + ' · ' + t('role')[s.user.role];
   view = null;
   api('init').then(i => { const b = $('#mediaBanner'); b.classList.toggle('hide', !i.mediaErr); b.textContent = t('media.missing') + (i.mediaErr || ''); }).catch(() => {});
-  show('live');
+  show(can('diag') ? 'dash' : 'live');
 }
 $('#langBtn').onclick = async () => { LANG = LANG === 'ar' ? 'en' : 'ar'; try { await api('setLang', {lang: LANG}); } catch (e) {} applyLang(); $('#meBtn').textContent = session.user.username + ' · ' + t('role')[session.user.role]; const v = view; view = null; show(v); };
 $('#meBtn').onclick = async () => {
@@ -544,10 +640,19 @@ function stopAll() { if (live.active) { live.active = false; clearInterval(live.
 // ---------- nav ----------
 let view = null;
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+let bgView = null; // live/pb kept running (videos hidden) while the Performance screen is open
 function show(v) {
   if (v === view) return;
-  if (view === 'live') liveLeave();
-  if (view === 'pb') pbLeave();
+  const from = view;
+  if (v === 'perf' && (from === 'live' || from === 'pb')) { bgView = from; api('video.hidden', {Hidden: true}).catch(() => {}); }
+  else {
+    if (from === 'live' || bgView === 'live') { if (!(v === 'live' && bgView === 'live')) liveLeave(); }
+    if (from === 'pb' || bgView === 'pb') { if (!(v === 'pb' && bgView === 'pb')) pbLeave(); }
+    if (bgView && v === bgView) { api('video.hidden', {Hidden: false}).catch(() => {}); view = v; bgView = null;
+      document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+      document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v)); return; }
+    if (bgView) { api('video.hidden', {Hidden: false}).catch(() => {}); bgView = null; }
+  }
   view = v;
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
@@ -556,6 +661,9 @@ function show(v) {
   if (v === 'diag') diagLoad();
   if (v === 'users') usersLoad();
   if (v === 'health') healthLoad();
+  if (v === 'dash') dashLoad();
+  if (v === 'storage') storLoad();
+  if (v === 'perf') { pf.cpu = []; pf.sys = []; pf.net = []; clearInterval(pf.timer); perfTick(); pf.timer = setInterval(perfTick, 1500); }
   if (v === 'pb') { pbChosen(); spanBtns(); loadTree('ptree', $('#pq').value, pbTreeCam); drawTL(); }
 }
 setInterval(() => { const d = new Date(); $('#hclock').textContent = ymd(d) + '  ' + hms(d); }, 1000);
@@ -1122,6 +1230,130 @@ $('#hRun').onclick = async () => { try { await api('health.run'); healthStatus(a
 $('#hHist').onchange = () => healthLoad(+$('#hHist').value);
 $('#hExport').onclick = async () => { try { const p = await api('health.export', {id: +$('#hHist').value || 0}); toast(t('health.exported', p.split('\\').pop())); } catch (e) { fail(e); } };
 $('#hSave').onclick = async () => { try { healthStatus(await api('health.settings', {requiredDays: +$('#hReq').value, dailyHour: +$('#hHour').value})); toast(t('users.saved')); } catch (e) { fail(e); } };
+
+// ---------- shared chart helpers (canvas, no external libraries) ----------
+function cvs2d(cv, H) { const k = window.devicePixelRatio || 1, W = cv.clientWidth; cv.style.height = H + 'px'; cv.width = W * k; cv.height = H * k; const g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H); g.font = '11px Segoe UI'; return [g, W]; }
+function stackBars(cv, rows, keys, colors, labels) { // rows: [{label, values:{k:n}}]
+  const [g, W] = cvs2d(cv, 190), H = 190, L = 44, B = 22, max = Math.max(1, ...rows.map(r => keys.reduce((s, k) => s + (r.values[k] || 0), 0)));
+  g.fillStyle = '#5d7391'; g.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) { const v = Math.round(max * i / 4), y = H - B - (H - B - 10) * i / 4; g.fillText(String(v), L - 6, y + 4); g.fillStyle = '#13263f'; g.fillRect(L, y, W - L - 6, 1); g.fillStyle = '#5d7391'; }
+  const bw = Math.min(46, (W - L - 10) / Math.max(1, rows.length) * 0.6);
+  rows.forEach((r, i) => {
+    const x = L + (W - L - 10) * (i + 0.5) / rows.length - bw / 2; let y = H - B;
+    keys.forEach((k, j) => { const h = (H - B - 10) * (r.values[k] || 0) / max; g.fillStyle = colors[j]; g.fillRect(x, y - h, bw, h); y -= h; });
+    g.fillStyle = '#8aa0bd'; g.textAlign = 'center'; g.fillText(r.label, x + bw / 2, H - 6);
+  });
+  if (!rows.length) { g.fillStyle = '#5d7391'; g.textAlign = 'center'; g.fillText(labels.empty, W / 2, H / 2); }
+}
+function donut(cv, parts, center) { // parts: [[label, n, color]]
+  const [g, W] = cvs2d(cv, 170), H = 170, cx = 85, cy = 85, R = 70, r = 46, tot = parts.reduce((s, p) => s + p[1], 0) || 1;
+  let a = -Math.PI / 2;
+  for (const [, n, c] of parts) { const b = a + 2 * Math.PI * n / tot; g.beginPath(); g.arc(cx, cy, R, a, b); g.arc(cx, cy, r, b, a, true); g.closePath(); g.fillStyle = c; g.fill(); a = b; }
+  g.fillStyle = '#e6eefb'; g.textAlign = 'center'; g.font = '700 22px Segoe UI'; g.fillText(center[0], cx, cy + 4); g.font = '11px Segoe UI'; g.fillStyle = '#8aa0bd'; g.fillText(center[1], cx, cy + 22);
+  let y = 30; g.textAlign = 'left';
+  for (const [l, n, c] of parts) { g.fillStyle = c; g.fillRect(190, y - 9, 10, 10); g.fillStyle = '#c9d6ea'; g.fillText(l + '  ' + n + ' (' + (100 * n / tot).toFixed(1) + '%)', 208, y); y += 22; }
+}
+function spark(cv, series, colors, maxV, unit) { // series: [[...values]]
+  const [g, W] = cvs2d(cv, 150), H = 150, L = 40, n = Math.max(...series.map(s => s.length), 2), m = maxV || Math.max(1, ...series.flat());
+  g.fillStyle = '#5d7391'; g.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) { const y = H - 14 - (H - 24) * i / 4; g.fillText(Math.round(m * i / 4) + unit, L - 6, y + 4); g.fillStyle = '#13263f'; g.fillRect(L, y, W - L - 6, 1); g.fillStyle = '#5d7391'; }
+  series.forEach((s, j) => { g.strokeStyle = colors[j]; g.lineWidth = 2; g.beginPath(); s.forEach((v, i) => { const x = L + (W - L - 8) * i / (n - 1), y = H - 14 - (H - 24) * Math.min(v, m) / m; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); });
+}
+const card = (icon, n, label, cls, sub) => { const c = el('div', 'kpi ' + (cls || '')); c.innerHTML = '<div class="kh"><span></span><i></i></div><b></b><small></small>'; c.querySelector('.kh span').textContent = label; c.querySelector('.kh i').innerHTML = icon; c.querySelector('b').textContent = n; c.querySelector('small').textContent = sub || ''; return c; };
+const IC = {cam: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg>', ok: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>',
+  off: '<svg viewBox="0 0 24 24"><path d="M4 4l16 16"/><path d="M9 6h5a2 2 0 012 2v5M16 16H5a2 2 0 01-2-2V8"/></svg>', rec: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>',
+  disk: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg>', bell: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/></svg>',
+  cpu: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>', net: '<svg viewBox="0 0 24 24"><path d="M12 3v18M5 10l7-7 7 7"/></svg>', clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'};
+
+// ---------- DASHBOARD ----------
+async function dashLoad() {
+  let d; try { d = await api('dash'); } catch (e) { return fail(e); }
+  if (!d) return;
+  const r = d.report, s = (r && r.summary) || {};
+  const k = $('#dKpi'); k.textContent = '';
+  const pct = (a, b) => b ? (100 * a / b).toFixed(1) + '%' : '';
+  const noRec = s.recNone || 0, recNow = r ? (s.recOK || 0) + (s.recPartial || 0) : null;
+  k.append(card(IC.cam, d.cameras, t('dash.cams')), card(IC.ok, d.online, t('dash.online'), 'ok', pct(d.online, d.cameras)),
+    card(IC.off, d.cameras - d.online, t('dash.offline'), d.cameras - d.online ? 'bad' : 'ok', pct(d.cameras - d.online, d.cameras)),
+    card(IC.rec, recNow ?? '—', t('dash.recording'), 'ok', recNow != null ? pct(recNow, s.cameras) : t('dash.needReport')),
+    card(IC.bell, r ? (s.critical || 0) + (s.high || 0) : '—', t('dash.issues'), (s.critical || 0) ? 'bad' : 'warn'),
+    card(IC.disk, s.retentionMinDays ?? '—', t('health.c.minDays'), (s.retentionMinDays || 99) < ((r && r.policy.RequiredDays) || 30) ? 'warn' : 'ok', r ? t('dash.req', r.policy.RequiredDays) : ''));
+  // 7-day chart from daily reports
+  const days = {}; (d.history || []).slice().reverse().forEach(h => { const day = ymd(new Date(h.ts)).slice(5); days[day] = h.summary; });
+  stackBars($('#dChart'), Object.entries(days).slice(-7).map(([label, v]) => ({label, values: {ok: v.recOK || 0, part: v.recPartial || 0, none: (v.recNone || 0) + (v.offline || 0)}})),
+    ['ok', 'part', 'none'], ['#2fbf71', '#f2c94c', '#ef5350'], {empty: t('dash.noHistory')});
+  const vend = Object.entries(d.vendors || {}).map(([v, n], i) => [v, n, ['#1f9bff', '#36d1dc', '#9b7bff', '#f2c94c'][i % 4]]);
+  donut($('#dDonut'), vend.length ? vend : [['—', 1, '#1b2c45']], [String(d.devices), t('dash.devicesW')]);
+  // branches / devices
+  const tb = $('#dBranches'); tb.textContent = '';
+  ((r && r.perDevice) || []).forEach((b, i) => { const tr = el('tr'); const st = el('td'); st.append(el('span', 'dot ' + (b.Reachable ? (b.NoRec || b.Offline ? 'warn' : 'ok') : 'bad')));
+    tr.append(el('td', null, String(i + 1)), el('td', null, b.Name), Object.assign(el('td', null, String(b.Online)), {style: 'color:var(--ok)'}), Object.assign(el('td', null, String(b.Offline)), {style: b.Offline ? 'color:var(--bad)' : ''}),
+      el('td', null, String(b.NoRec)), el('td', null, b.MinRetentionDays ? b.MinRetentionDays.toFixed(1) : '—'), st); tb.appendChild(tr); });
+  if (!r) tb.appendChild(Object.assign(el('tr'), {})).append(Object.assign(el('td', 'sec', t('dash.needReport')), {colSpan: 7}));
+  // urgent findings
+  const al = $('#dAlerts'); al.textContent = '';
+  ((r && r.findings) || []).filter(f => f.severity === 'critical' || f.severity === 'high').slice(0, 6).forEach(f => {
+    const it = el('div', 'alert ' + f.severity); it.append(el('b', null, t('find.' + f.code)), el('small', null, [f.device, f.camera].filter(Boolean).join(' / '))); al.appendChild(it); });
+  if (!al.children.length) al.append(el('div', 'sec', r ? t('health.noFind') : t('dash.needReport')));
+  const meta = $('#dMeta'); meta.textContent = r ? t('health.meta', new Date(r.generatedAt).toLocaleString(LANG === 'ar' ? 'ar-KW' : 'en-GB'), r.took, r.policy.RequiredDays) : '';
+  $('#dSess').textContent = t('dash.sessions', d.live, d.playback);
+}
+$('#dRefresh').onclick = dashLoad;
+$('#dRun').onclick = async () => { try { await api('health.run'); toast(t('dash.started')); } catch (e) { fail(e); } };
+
+// ---------- STORAGE ----------
+async function storLoad() {
+  let r; try { r = await api('health.get', {id: 0}); } catch (e) { return fail(e); }
+  const k = $('#sKpi'), tb = $('#sDev'), dk = $('#sDisks'); k.textContent = ''; tb.textContent = ''; dk.textContent = '';
+  if (!r) { k.append(el('div', 'sec', t('dash.needReport'))); return; }
+  let cap = 0, free = 0, nd = 0, bad = 0;
+  (r.perDevice || []).forEach(d => (d.Disks || []).forEach(x => { cap += x.capacityMB; free += x.freeMB; nd++; if (x.status && x.status !== 'ok') bad++; }));
+  const TB = mb => (mb / 1048576).toFixed(1) + ' TB';
+  k.append(card(IC.disk, TB(cap), t('st.total')), card(IC.disk, TB(cap - free), t('st.used'), '', cap ? (100 * (cap - free) / cap).toFixed(1) + '%' : ''), card(IC.disk, String(nd), t('st.disks')),
+    card(IC.off, String(bad), t('st.bad'), bad ? 'bad' : 'ok'), card(IC.clock, (r.summary.retentionMedianDays ?? '—') + ' ' + t('st.days'), t('health.c.medDays')));
+  for (const d of r.perDevice || []) {
+    const dc = (d.Disks || []).reduce((s, x) => s + x.capacityMB, 0), df = (d.Disks || []).reduce((s, x) => s + x.freeMB, 0), worst = (d.Disks || []).some(x => x.status && x.status !== 'ok');
+    const tr = el('tr'); const u = el('td'); u.innerHTML = '<div class="bar"><i></i></div>'; u.querySelector('i').style.width = dc ? (100 * (dc - df) / dc) + '%' : '0';
+    const st = el('td', 'sev ' + (!d.Reachable ? 'critical' : worst ? 'critical' : 'info'), !d.Reachable ? t('find.device.unreachable') : worst ? t('find.disk.fault') : t('st.healthy'));
+    tr.append(el('td', null, d.Name), el('td', null, TB(dc)), el('td', null, TB(dc - df)), u, el('td', null, String((d.Disks || []).length)), el('td', null, d.MinRetentionDays ? d.MinRetentionDays.toFixed(1) : '—'),
+      el('td', null, d.Oldest && !d.Oldest.startsWith('0001') ? ymd(new Date(d.Oldest)) : '—'), st);
+    tr.onclick = () => { dk.textContent = ''; (d.Disks || []).forEach(x => { const r2 = el('tr'); r2.append(el('td', null, x.name), el('td', 'sev ' + (x.status === 'ok' ? 'info' : 'critical'), x.status === 'ok' ? t('st.healthy') : (x.status || '—')), el('td', null, TB(x.capacityMB)), el('td', null, TB(x.capacityMB - x.freeMB)), el('td', 'sec', t('st.na'))); dk.appendChild(r2); }); $('#sDiskTitle').textContent = t('st.disksOf', d.Name); };
+    tb.appendChild(tr);
+  }
+  $('#sMeta').textContent = t('st.meta', new Date(r.generatedAt).toLocaleString(LANG === 'ar' ? 'ar-KW' : 'en-GB'));
+}
+
+// ---------- PERFORMANCE ----------
+const pf = {timer: null, cpu: [], sys: [], net: []};
+async function perfTick() {
+  if (view !== 'perf') return clearInterval(pf.timer);
+  let p; try { p = await api('perf'); } catch (e) { return; }
+  const push = (a, v) => { a.push(v); if (a.length > 90) a.shift(); };
+  push(pf.cpu, p.cpuProcess); push(pf.sys, p.cpuSystem); push(pf.net, p.inKbps / 1000);
+  const k = $('#pKpi'); k.textContent = '';
+  const st = p.streams || [], drops = st.reduce((s, x) => s + x.DecDrops + x.VODrops, 0);
+  k.append(card(IC.cpu, p.cpuSystem.toFixed(0) + '%', t('pf.cpu'), p.cpuSystem > 85 ? 'bad' : '', t('pf.app', p.cpuProcess.toFixed(0))), card(IC.cpu, t('st.na'), 'GPU', '', t('pf.gpuNa')),
+    card(IC.disk, p.memLoad + '%', t('pf.ram'), p.memLoad > 85 ? 'bad' : '', ((p.memTotalMB - p.memAvailMB) / 1024).toFixed(1) + ' / ' + (p.memTotalMB / 1024).toFixed(1) + ' GB'),
+    card(IC.net, (p.inKbps / 1000).toFixed(1) + ' Mbps', t('pf.net')), card(IC.cam, String(st.length), t('pf.streams')),
+    card(IC.ok, st.length ? Math.round(100 * p.hwStreams / st.length) + '%' : '—', t('pf.hw'), p.hwStreams < st.length ? 'warn' : 'ok', p.hwStreams + ' / ' + st.length), card(IC.off, String(drops), t('pf.drops'), drops ? 'warn' : 'ok'));
+  spark($('#pCpu'), [pf.sys, pf.cpu], ['#1f9bff', '#9b7bff'], 100, '%');
+  spark($('#pNet'), [pf.net], ['#2fbf71'], 0, '');
+  const tb = $('#pStreams'); tb.textContent = '';
+  for (const s of st) { const tr = el('tr'); const dr = el('td', null, s.DecDrops + ' / ' + s.VODrops + ' / ' + s.Stalls); if (s.DecDrops + s.VODrops + s.Stalls) dr.style.color = 'var(--warn)';
+    tr.append(el('td', null, s.Label || s.Key), el('td', null, s.W + '×' + s.H), el('td', null, s.FPS ? s.FPS.toFixed(0) : '—'), el('td', null, (s.Codec || '').split(' ')[0]), el('td', null, t('pf.q.' + s.Quality)),
+      el('td', null, s.Hwdec && s.Hwdec !== 'no' ? 'HW (' + s.Hwdec + ')' : 'SW'), el('td', null, (s.Kbps / 1000).toFixed(2) + ' Mbps'), el('td', null, s.Buffer.toFixed(1) + 's'), dr); tb.appendChild(tr); }
+  if (!st.length) tb.appendChild(Object.assign(el('tr'), {})).append(Object.assign(el('td', 'sec', t('pf.noStreams')), {colSpan: 9}));
+  // suggestions from measured values only
+  const sg = $('#pTips'); sg.textContent = '';
+  const tip = txt => sg.append(el('div', 'alert warn', txt));
+  if (st.length && p.hwStreams === 0) tip(t('pf.tipNoHw'));
+  if (st.some(s => s.Quality === 'main') && st.length > 4) tip(t('pf.tipMain'));
+  if (st.some(s => /hevc|265/i.test(s.Codec)) && p.hwStreams === 0) tip(t('pf.tip265'));
+  if (p.cpuSystem > 85) tip(t('pf.tipCpu'));
+  if (!sg.children.length) sg.append(el('div', 'sec', t('pf.tipNone')));
+}
+
+$('#sRefresh').onclick = storLoad;
 
 // ---------- DIAG ----------
 let diagT;

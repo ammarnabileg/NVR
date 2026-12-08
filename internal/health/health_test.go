@@ -51,6 +51,9 @@ func TestEvaluateRules(t *testing.T) {
 	if _, ok := c["retention.short/gateA"]; ok {
 		t.Error("45 days flagged short against 30")
 	}
+	if r.Summary["recNone"] != 1 || r.Summary["offline"] != 2 || r.Summary["recPartial"] != 1 || len(r.PerDevice) != 2 || r.PerDevice[0].NoRec != 1 {
+		t.Fatalf("rollup: %v %+v", r.Summary, r.PerDevice)
+	}
 	if r.Findings[0].Severity != Critical || r.Summary["critical"] != 3 || r.Summary["retentionMinDays"] != 10 {
 		t.Fatalf("order/summary wrong: %+v %v", r.Findings[0], r.Summary)
 	}

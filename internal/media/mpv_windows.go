@@ -276,6 +276,9 @@ func (m *mpv) Stats() Stats {
 		st.VODrops += d
 	}
 	st.CacheSecs, _ = strconv.ParseFloat(m.prop("demuxer-cache-duration"), 64)
+	if br, err := strconv.ParseFloat(m.prop("video-bitrate"), 64); err == nil {
+		st.BitrateKbps = br / 1000
+	}
 	st.Buffering = m.prop("paused-for-cache") == "yes"
 	st.Stalls = m.stalls
 	return st

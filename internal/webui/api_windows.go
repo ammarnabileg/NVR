@@ -208,6 +208,31 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 			_ = a.HealthStore.SetSetting("health.dailyHour", fmt.Sprint(*h))
 		}
 		return a.healthStatus(), nil
+	case "perf":
+		return a.perf(), nil
+	case "dash":
+		cams, _ := a.Cat.Search("", 0)
+		devs, _ := a.Cat.Devices()
+		online, gone := 0, 0
+		for _, c := range cams {
+			if !c.Available {
+				gone++
+			} else if c.Online {
+				online++
+			}
+		}
+		lv, pbn := a.Diag.Total()
+		out := map[string]any{"cameras": len(cams) - gone, "online": online, "devices": len(devs), "live": lv, "playback": pbn,
+			"vendors": map[string]int{}}
+		for _, d := range devs {
+			out["vendors"].(map[string]int)[d.Vendor]++
+		}
+		if r, err := a.HealthStore.Get(0); err == nil {
+			out["report"] = r
+		}
+		hist, _ := a.HealthStore.List(14)
+		out["history"] = hist
+		return out, nil
 	case "mediaHealth":
 		return a.mediaReport(), nil
 	case "recDiag":

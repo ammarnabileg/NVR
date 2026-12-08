@@ -72,8 +72,26 @@ type Report struct {
 	Cameras     []CameraRow    `json:"cameras"`
 	Findings    []Finding      `json:"findings"`
 	Summary     map[string]int `json:"summary"`
+	PerDevice   []DeviceRoll   `json:"perDevice"`
 	Limits      []string       `json:"limits"` // what this report cannot see
 }
+
+// DeviceRoll is the per-NVR (per-branch) rollup shown on the dashboard and
+// storage screens.
+type DeviceRoll struct {
+	Name, Host       string
+	Reachable        bool
+	Cameras, Online  int
+	Offline, NoRec   int
+	Partial          int
+	MinRetentionDays float64
+	Oldest           time.Time
+	Disks            []provider.Disk
+}
+
+// PartialBelow: a camera that recorded less than this in 24h is "partial"
+// (gaps). With motion recording this is expected, so it is shown, not alarmed.
+const PartialBelow = 22 * time.Hour
 
 // Evaluate turns gathered facts into findings. Pure function.
 func Evaluate(r *Report, dups []catalog.DupGroup, now time.Time) {
@@ -175,6 +193,46 @@ func Evaluate(r *Report, dups []catalog.DupGroup, now time.Time) {
 		r.Summary["retentionMinDays"] = int(ret[0])
 		r.Summary["retentionMedianDays"] = int(ret[len(ret)/2])
 	}
+	roll := map[string]*DeviceRoll{}
+	for _, d := range r.Devices {
+		roll[d.Name] = &DeviceRoll{Name: d.Name, Host: d.Host, Reachable: d.Health.Reachable, Disks: d.Health.Disks}
+	}
+	for _, c := range r.Cameras {
+		dr := roll[c.Device]
+		if dr == nil {
+			continue
+		}
+		dr.Cameras++
+		switch {
+		case !c.Online:
+			dr.Offline++
+			r.Summary["offline"]++
+		case c.Health.Checked && c.Health.Recorded24h == 0:
+			dr.Online++
+			dr.NoRec++
+			r.Summary["recNone"]++
+		case c.Health.Checked && c.Health.Recorded24h < PartialBelow:
+			dr.Online++
+			dr.Partial++
+			r.Summary["recPartial"]++
+		default:
+			dr.Online++
+			if c.Health.Checked {
+				r.Summary["recOK"]++
+			}
+		}
+		if c.RetentionDays > 0 && (dr.MinRetentionDays == 0 || c.RetentionDays < dr.MinRetentionDays) {
+			dr.MinRetentionDays = c.RetentionDays
+		}
+		if !c.Health.Oldest.IsZero() && (dr.Oldest.IsZero() || c.Health.Oldest.Before(dr.Oldest)) {
+			dr.Oldest = c.Health.Oldest
+		}
+	}
+	r.PerDevice = nil
+	for _, d := range r.Devices {
+		r.PerDevice = append(r.PerDevice, *roll[d.Name])
+	}
+	r.Summary["online"] = r.Summary["cameras"] - r.Summary["offline"]
 	r.Limits = []string{"tamper", "defaultPasswords", "overwrite"}
 }
 
