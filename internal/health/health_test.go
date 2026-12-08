@@ -84,3 +84,16 @@ func TestStoreRoundTrip(t *testing.T) {
 	}
 	_ = catalog.DupGroup{}
 }
+
+func TestDiskIdleIsHealthy(t *testing.T) {
+	for _, s := range []string{"ok", "idle", "IDLE", "sleep", "standby", ""} {
+		if !diskHealthy(s) {
+			t.Fatal(s)
+		}
+	}
+	for _, s := range []string{"error", "unformatted", "smartFailed", "offline", "notexist"} {
+		if diskHealthy(s) {
+			t.Fatal(s)
+		}
+	}
+}

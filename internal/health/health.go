@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -107,7 +108,7 @@ func Evaluate(r *Report, dups []catalog.DupGroup, now time.Time) {
 		}
 		healthy := 0
 		for _, k := range h.Disks {
-			if k.Status != "ok" && k.Status != "" {
+			if !diskHealthy(k.Status) {
 				add(Critical, "disk.fault", d.Name, "", "", k.Name+": "+k.Status)
 			} else {
 				healthy++
@@ -443,4 +444,15 @@ func (s *Store) Policy() Policy {
 		p.RequiredDays = n
 	}
 	return p
+}
+
+// diskHealthy: Hikvision reports "idle" (also sleep/standby on some
+// firmwares) for a healthy drive spun down by HDD sleep / power saving. Seen
+// in the field: three "idle" drives that the NVR's own page lists as Normal.
+func diskHealthy(st string) bool {
+	switch strings.ToLower(st) {
+	case "", "ok", "normal", "idle", "sleep", "sleeping", "standby":
+		return true
+	}
+	return false
 }
