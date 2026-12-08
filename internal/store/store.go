@@ -76,6 +76,14 @@ var migrations = []string{
 		detail TEXT NOT NULL DEFAULT ''
 	);
 	CREATE INDEX audit_ts ON audit(ts);`,
+	// v4: health reports and app settings
+	`CREATE TABLE health_reports (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		ts TEXT NOT NULL,
+		summary TEXT NOT NULL,
+		body TEXT NOT NULL
+	);
+	CREATE TABLE settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);`,
 }
 
 // Open opens (or creates) the database at path; use ":memory:" in tests.

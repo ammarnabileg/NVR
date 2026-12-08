@@ -17,6 +17,7 @@ import (
 	"github.com/ammarnabileg/nvr/internal/catalog"
 	"github.com/ammarnabileg/nvr/internal/credentials"
 	"github.com/ammarnabileg/nvr/internal/diag"
+	"github.com/ammarnabileg/nvr/internal/health"
 	"github.com/ammarnabileg/nvr/internal/media"
 	_ "github.com/ammarnabileg/nvr/internal/provider/hikvision" // registers the connector
 	"github.com/ammarnabileg/nvr/internal/store"
@@ -52,7 +53,7 @@ func main() {
 			fatal(dir, "webview2", fmt.Errorf("Microsoft Edge WebView2 Runtime is required (accounts are enabled): %v", err))
 		}
 		if err := webui.RuntimeAvailable(); err == nil {
-			wa := &webui.App{Cat: catalog.New(db, credentials.NewSystem()), Diag: diag.New(), NewVideo: media.NewMPV, DataDir: dir, Auth: authSvc}
+			wa := &webui.App{Cat: catalog.New(db, credentials.NewSystem()), Diag: diag.New(), NewVideo: media.NewMPV, DataDir: dir, Auth: authSvc, HealthStore: health.NewStore(db)}
 			if os.Getenv("NVR_SKIP_MPV") != "" {
 				wa.MediaErr = fmt.Errorf("disabled by NVR_SKIP_MPV")
 			} else {

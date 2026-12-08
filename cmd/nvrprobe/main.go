@@ -110,6 +110,16 @@ func main() {
 			b, err := hikvision.RawGET(ctx, cfg, path)
 			fmt.Printf("===== %s (err=%v)\n%s\n", path, err, b)
 		}
+	case "health": // device health + one camera's 24h / retention
+		dh := p.DeviceHealth(ctx, cfg)
+		fmt.Printf("reachable=%v err=%v model=%s firmware=%s firmwareDate=%s clockKnown=%v clockDrift=%s https=%v adminUser=%v\n",
+			dh.Reachable, dh.Err, dh.Model, dh.Firmware, dh.FirmwareDate.Format("2006-01-02"), dh.ClockKnown, dh.ClockDrift, dh.HTTPS, dh.DefaultAdminUser)
+		for _, d := range dh.Disks {
+			fmt.Printf("  disk %s status=%s capacityMB=%d freeMB=%d\n", d.Name, d.Status, d.CapacityMB, d.FreeMB)
+		}
+		ch := p.CameraHealth(ctx, cfg, findCh(), time.Now())
+		fmt.Printf("camera %s: checked=%v recorded24h=%s lastEnd=%s oldest=%s retentionDays=%.1f err=%v\n", *chKey, ch.Checked, ch.Recorded24h.Round(time.Minute),
+			ch.LastEnd.Local().Format("2006-01-02 15:04"), ch.Oldest.Local().Format("2006-01-02 15:04"), time.Since(ch.Oldest).Hours()/24, ch.Err)
 	case "recdiag":
 		for _, c := range p.DiagnoseRecording(ctx, cfg, findCh()) {
 			fmt.Printf("[%s] %-14s %s\n", strings.ToUpper(string(c.Status)), c.ID, c.Detail)

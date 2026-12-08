@@ -194,6 +194,43 @@ type RecordingDiagnoser interface {
 	DiagnoseRecording(ctx context.Context, cfg DeviceConfig, ch Channel) []DiagCheck
 }
 
+// ---- health report ----
+
+type Disk struct {
+	Name       string `json:"name"`
+	Status     string `json:"status"` // "ok" or the device's word for the problem
+	CapacityMB int64  `json:"capacityMB"`
+	FreeMB     int64  `json:"freeMB"`
+}
+
+type DeviceHealth struct {
+	Reachable        bool          `json:"reachable"`
+	Err              error         `json:"-"`
+	Model            string        `json:"model"`
+	Firmware         string        `json:"firmware"`
+	FirmwareDate     time.Time     `json:"firmwareDate"`
+	ClockDrift       time.Duration `json:"clockDrift"`
+	ClockKnown       bool          `json:"clockKnown"`
+	Disks            []Disk        `json:"disks"`
+	DisksKnown       bool          `json:"disksKnown"`
+	HTTPS            bool          `json:"https"`
+	DefaultAdminUser bool          `json:"defaultAdminUser"` // the app logs in as "admin"
+}
+
+type CameraHealth struct {
+	Checked     bool          `json:"checked"`
+	Err         error         `json:"-"`
+	Recorded24h time.Duration `json:"recorded24h"`
+	LastEnd     time.Time     `json:"lastEnd"`
+	Oldest      time.Time     `json:"oldest"` // start of retained footage
+}
+
+// HealthReporter supplies the facts behind the daily health report.
+type HealthReporter interface {
+	DeviceHealth(ctx context.Context, cfg DeviceConfig) DeviceHealth
+	CameraHealth(ctx context.Context, cfg DeviceConfig, ch Channel, now time.Time) CameraHealth
+}
+
 // Provider is the full connector.
 type Provider interface {
 	Vendor() string

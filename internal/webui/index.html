@@ -82,6 +82,10 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
 .banner{background:#3a2a12;border:1px solid #6b4c1a;color:#ffd99a;padding:8px 12px;border-radius:7px;font-size:13px}
 .authbg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#18202c,#0b0d11)}
 .authbox{width:380px;max-width:92vw;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:26px;display:flex;flex-direction:column;gap:14px}
+.hcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:120px;display:flex;flex-direction:column;gap:2px}
+.hcard b{font-size:26px}.hcard span{font-size:12px;color:var(--muted)}.hcard.bad b{color:var(--bad)}.hcard.warn b{color:var(--warn)}.hcard.ok b{color:var(--ok)}
+.sev{font-weight:700}.sev.critical{color:var(--bad)}.sev.high{color:#ffa35c}.sev.warn{color:var(--warn)}.sev.info{color:var(--dim)}
+.mini.on{background:var(--accentBg);border-color:var(--accent)}
 .mini{height:24px;padding:0 8px;font-size:12px;border-radius:5px}
 .langBtn{border:none;background:transparent;color:var(--accent);height:30px;padding:0 8px}
 #meBtn{height:32px}
@@ -117,6 +121,7 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
     <button data-v="pb" data-perm="playback" data-i="nav.pb"></button>
     <button data-v="dev" data-perm="devices" data-i="nav.dev"></button>
     <button data-v="users" data-perm="users" data-i="nav.users"></button>
+    <button data-v="health" data-perm="diag" data-i="nav.health"></button>
     <button data-v="diag" data-perm="diag" data-i="nav.diag"></button>
   </nav>
   <div class="hstat">
@@ -227,6 +232,29 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
   </main>
 </section>
 
+<!-- HEALTH -->
+<section class="view" id="v-health">
+  <aside>
+    <button class="primary" id="hRun" style="height:42px" data-i="health.run"></button>
+    <div class="sec" id="hProg"></div>
+    <label class="f"><span data-i="health.history"></span><select id="hHist"></select></label>
+    <button id="hExport" data-i="health.export"></button>
+    <div class="sec" data-i="health.settings" style="margin-top:12px"></div>
+    <label class="f"><span data-i="health.reqDays"></span><input type="number" id="hReq" min="1" max="3650"></label>
+    <label class="f"><span data-i="health.hour"></span><select id="hHour"></select></label>
+    <button id="hSave" data-perm="devices" data-i="save"></button>
+    <div class="sec" data-i="health.limits" style="margin-top:auto;line-height:1.6"></div>
+  </aside>
+  <main>
+    <div class="sec" id="hMeta"></div>
+    <div class="row" id="hCards"></div>
+    <div class="row"><span style="font-weight:700" data-i="health.findings"></span><span id="hChips" class="row"></span></div>
+    <div class="scroll" style="max-height:40vh"><table><thead><tr><th data-i="health.col.sev"></th><th data-i="health.col.issue"></th><th data-i="health.col.where"></th><th data-i="col.detail"></th><th></th></tr></thead><tbody id="hFind"></tbody></table></div>
+    <div style="font-weight:700" data-i="health.retTitle"></div>
+    <div class="scroll grow"><table><thead><tr><th data-i="health.col.device"></th><th data-i="col.camera"></th><th data-i="health.col.days"></th><th data-i="health.col.rec24"></th></tr></thead><tbody id="hCams"></tbody></table></div>
+  </main>
+</section>
+
 <!-- DIAG -->
 <section class="view" id="v-diag">
   <main>
@@ -248,6 +276,20 @@ const I18N = {
     search: 'بحث', 'search.ph': 'كاميرا، جهاز أو مجموعة', 'live.groups': 'المجموعات والتوزيعات المحفوظة',
     'live.treeHint': 'الأجهزة — «الكل» يعرض كل كاميرات الجهاز. اسحب كاميرا إلى أي مربع، واسحب شريط أي مربع لنقله أو تبديله', 'live.layout': 'التوزيع',
     'live.clear': 'تفريغ المربع', 'live.zoom': 'تكبير المربع', 'live.saveLayout': 'حفظ التوزيع', 'live.saveGroup': 'حفظ كمجموعة',
+    'nav.health': 'صحة النظام', 'health.run': 'تشغيل الفحص الآن', 'health.running': 'جارٍ الفحص… {0} من {1} كاميرا', 'health.failed': 'فشل الفحص',
+    'health.history': 'التقارير السابقة', 'health.export': 'تصدير التقرير (للطباعة / الجهات الرقابية)', 'health.exported': 'حُفظ على سطح المكتب: {0}',
+    'health.settings': 'الإعدادات', 'health.reqDays': 'أيام الحفظ المطلوبة (الامتثال)', 'health.hour': 'وقت الفحص اليومي التلقائي',
+    'health.limits': 'يعمل الفحص التلقائي ما دام البرنامج مفتوحًا. لا يكشف التقرير بعد: تغطية الكاميرا (يحتاج محرك الأحداث)، وكلمات المرور الافتراضية (لا نجرّب كلمات مرور على الأجهزة عمدًا)، وإعداد «الكتابة فوق القديم» مباشرة.',
+    'health.none': 'لا يوجد تقرير بعد. اضغط «تشغيل الفحص الآن». قد يستغرق عدة دقائق لأنه يبحث في تسجيلات كل كاميرا.',
+    'health.meta': 'تقرير {0} · استغرق {1} · المطلوب {2} يومًا', 'health.findings': 'المشاكل', 'health.all': 'الكل', 'health.noFind': 'لا توجد مشاكل بهذا المستوى',
+    'health.retTitle': 'أيام التسجيل المحفوظة لكل كاميرا (الأقل أولًا)', 'health.review': 'مراجعة', 'health.h': 'ساعة',
+    'health.c.devices': 'أجهزة', 'health.c.cameras': 'كاميرات', 'health.c.minDays': 'أقل أيام حفظ', 'health.c.medDays': 'وسيط أيام الحفظ',
+    'health.sev.critical': 'حرجة', 'health.sev.high': 'عالية', 'health.sev.warn': 'تنبيه', 'health.sev.info': 'معلومة',
+    'health.col.sev': 'الخطورة', 'health.col.issue': 'المشكلة', 'health.col.where': 'الجهاز / الكاميرا', 'health.col.device': 'الجهاز', 'health.col.days': 'أيام محفوظة', 'health.col.rec24': 'مسجّل آخر 24س',
+    'find.device.unreachable': 'الجهاز لا يستجيب', 'find.disk.fault': 'هارد تالف أو به مشكلة', 'find.disk.none': 'لا يوجد هارد', 'find.clock.drift': 'توقيت الجهاز منحرف',
+    'find.firmware.old': 'Firmware قديم (أكثر من سنتين)', 'find.security.adminAccount': 'البرنامج يدخل الجهاز بحساب admin', 'find.security.http': 'الاتصال بالجهاز بدون تشفير (HTTP)',
+    'find.camera.offline': 'الكاميرا مفصولة', 'find.camera.unchecked': 'تعذّر فحص الكاميرا', 'find.camera.noRecording24h': 'لم تسجّل شيئًا آخر 24 ساعة',
+    'find.retention.short': 'أيام الحفظ أقل من المطلوب', 'find.camera.duplicate': 'كاميرا مكررة (MAC/رقم تسلسلي)', 'find.camera.duplicateIP': 'نفس IP على أكثر من جهاز',
     'health.btn': 'لماذا يتقطع؟', 'health.none': 'لا يوجد فيديو مفتوح', 'health.hint': 'اترك الفيديو يعمل دقيقة ثم افتح هذه النافذة. العدّادات تراكمية منذ فتح كل فيديو، وتتحدث كل ثانيتين.',
     'live.all': '▶ الكل', 'live.allHint': 'عرض كل كاميرات هذا الجهاز', 'live.over64': 'الجهاز به {0} كاميرا؛ عُرضت أول 64 فقط',
     'live.drop': 'اسحب كاميرا هنا', 'live.connecting': 'جارٍ الاتصال…', 'live.retry': 'انقطع البث — إعادة المحاولة', 'live.noGroups': 'لا توجد مجموعات بعد',
@@ -311,6 +353,20 @@ const I18N = {
     search: 'Search', 'search.ph': 'Camera, device or group', 'live.groups': 'Groups and saved layouts',
     'live.treeHint': 'Devices — “All” shows every camera of a device. Drag a camera onto any tile; drag a tile’s title bar to move or swap it', 'live.layout': 'Layout',
     'live.clear': 'Clear tile', 'live.zoom': 'Zoom tile', 'live.saveLayout': 'Save layout', 'live.saveGroup': 'Save as group',
+    'nav.health': 'System health', 'health.run': 'Run check now', 'health.running': 'Checking… {0} of {1} cameras', 'health.failed': 'Check failed',
+    'health.history': 'Previous reports', 'health.export': 'Export report (print / regulators)', 'health.exported': 'Saved to Desktop: {0}',
+    'health.settings': 'Settings', 'health.reqDays': 'Required retention days (compliance)', 'health.hour': 'Daily automatic check time',
+    'health.limits': 'The daily check runs while the app is open. Not yet covered: camera tampering (needs the event engine), default passwords (we deliberately never try passwords on devices), the overwrite setting itself.',
+    'health.none': 'No report yet. Press “Run check now”. It can take several minutes: it searches every camera’s recordings.',
+    'health.meta': 'Report {0} · took {1} · requirement {2} days', 'health.findings': 'Findings', 'health.all': 'All', 'health.noFind': 'No findings at this level',
+    'health.retTitle': 'Retained recording days per camera (lowest first)', 'health.review': 'Review', 'health.h': 'h',
+    'health.c.devices': 'devices', 'health.c.cameras': 'cameras', 'health.c.minDays': 'min retention days', 'health.c.medDays': 'median retention days',
+    'health.sev.critical': 'Critical', 'health.sev.high': 'High', 'health.sev.warn': 'Warning', 'health.sev.info': 'Info',
+    'health.col.sev': 'Severity', 'health.col.issue': 'Issue', 'health.col.where': 'Device / camera', 'health.col.device': 'Device', 'health.col.days': 'Days kept', 'health.col.rec24': 'Recorded last 24h',
+    'find.device.unreachable': 'Device unreachable', 'find.disk.fault': 'Disk fault', 'find.disk.none': 'No disk', 'find.clock.drift': 'Device clock drift',
+    'find.firmware.old': 'Old firmware (over 2 years)', 'find.security.adminAccount': 'App signs in to the device as admin', 'find.security.http': 'Unencrypted device connection (HTTP)',
+    'find.camera.offline': 'Camera offline', 'find.camera.unchecked': 'Camera could not be checked', 'find.camera.noRecording24h': 'Nothing recorded in 24h',
+    'find.retention.short': 'Retention below requirement', 'find.camera.duplicate': 'Duplicate camera (MAC/serial)', 'find.camera.duplicateIP': 'Same IP on several devices',
     'health.btn': 'Why is it stuttering?', 'health.none': 'No video open', 'health.hint': 'Let the video run for a minute, then open this. Counters are cumulative since each video opened and refresh every 2 seconds.',
     'live.all': '▶ All', 'live.allHint': 'Show every camera of this device', 'live.over64': 'This device has {0} cameras; showing the first 64',
     'live.drop': 'Drop a camera here', 'live.connecting': 'Connecting…', 'live.retry': 'Stream lost — retrying', 'live.noGroups': 'No groups yet',
@@ -479,6 +535,7 @@ function show(v) {
   if (v === 'dev') devLoad();
   if (v === 'diag') diagLoad();
   if (v === 'users') usersLoad();
+  if (v === 'health') healthLoad();
   if (v === 'pb') { pbChosen(); spanBtns(); loadTree('ptree', $('#pq').value, pbTreeCam); drawTL(); }
 }
 setInterval(() => { const d = new Date(); $('#hclock').textContent = ymd(d) + '  ' + hms(d); }, 1000);
@@ -953,10 +1010,69 @@ document.querySelectorAll('.health').forEach(b => b.onclick = async () => {
   tick(); const iv = setInterval(tick, 2000); await done; clearInterval(iv);
 });
 
+// ---------- SYSTEM HEALTH ----------
+const hs = {report: null, sev: '', timer: null, list: []};
+const SEVS = ['critical', 'high', 'warn', 'info'];
+async function healthLoad(id) {
+  try {
+    const [st, list, rep] = await Promise.all([api('health.status'), api('health.list'), api('health.get', {id: id || 0})]);
+    hs.list = list || []; hs.report = rep; healthStatus(st); healthRender();
+  } catch (e) { fail(e); }
+}
+function healthStatus(st) {
+  $('#hRun').disabled = st.running;
+  $('#hProg').textContent = st.running ? t('health.running', st.done, st.total || '…') : st.error ? t('health.failed') + ': ' + st.error : '';
+  $('#hReq').value = st.requiredDays; $('#hHour').value = String(st.dailyHour);
+  clearInterval(hs.timer);
+  if (st.running) hs.timer = setInterval(async () => { if (view !== 'health') return clearInterval(hs.timer); const s = await api('health.status').catch(() => null); if (!s) return; healthStatus(s); if (!s.running) healthLoad(); }, 1500);
+}
+function healthRender() {
+  const r = hs.report, cards = $('#hCards'), hist = $('#hHist');
+  hist.textContent = '';
+  hs.list.forEach(e => { const o = el('option', null, new Date(e.ts).toLocaleString(LANG === 'ar' ? 'ar-KW' : 'en-GB') + ' · ' + t('health.sev.critical') + ' ' + (e.summary.critical || 0)); o.value = e.id; hist.appendChild(o); });
+  cards.textContent = ''; $('#hFind').textContent = ''; $('#hCams').textContent = '';
+  if (!r) { cards.append(el('div', 'sec', t('health.none'))); return; }
+  hist.value = String(hs.list.find(e => new Date(e.ts).getTime() === new Date(r.generatedAt).getTime())?.id || '');
+  const card = (n, label, cls) => { const c = el('div', 'hcard ' + (cls || '')); c.append(el('b', null, String(n ?? 0)), el('span', null, label)); return c; };
+  const s = r.summary || {};
+  cards.append(card(s.devices, t('health.c.devices')), card(s.cameras, t('health.c.cameras')),
+    card(s.critical, t('health.sev.critical'), s.critical ? 'bad' : 'ok'), card(s.high, t('health.sev.high'), s.high ? 'warn' : 'ok'),
+    card(s.warn, t('health.sev.warn')), card(s.retentionMinDays, t('health.c.minDays'), (s.retentionMinDays || 0) < r.policy.RequiredDays ? 'warn' : 'ok'),
+    card(s.retentionMedianDays, t('health.c.medDays')));
+  $('#hMeta').textContent = t('health.meta', new Date(r.generatedAt).toLocaleString(LANG === 'ar' ? 'ar-KW' : 'en-GB'), r.took, r.policy.RequiredDays);
+  // severity filter chips
+  const chips = $('#hChips'); chips.textContent = '';
+  ['', ...SEVS].forEach(v => { const b = el('button', 'mini ' + (hs.sev === v ? 'on' : ''), v ? t('health.sev.' + v) + ' (' + (s[v] || 0) + ')' : t('health.all')); b.onclick = () => { hs.sev = v; healthRender(); }; chips.appendChild(b); });
+  const tb = $('#hFind');
+  const rows = (r.findings || []).filter(f => !hs.sev || f.severity === hs.sev);
+  if (!rows.length) tb.appendChild(Object.assign(el('tr'), {})).append(Object.assign(el('td', 'sec', t('health.noFind')), {colSpan: 5}));
+  for (const f of rows) {
+    const tr = el('tr'); const sv = el('td', 'sev ' + f.severity, t('health.sev.' + f.severity));
+    const act = el('td');
+    if (f.cameraId && can('playback')) { const b = el('button', 'mini', t('health.review')); b.onclick = () => { pb.chosen = [{ID: f.cameraId, Label: f.camera}]; const d = new Date(Date.now() - 36e5); $('#pdate').value = ymd(d); $('#ptime').value = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':00'; show('pb'); }; act.append(b); }
+    tr.append(sv, el('td', null, t('find.' + f.code)), el('td', null, [f.device, f.camera].filter(Boolean).join(' / ')), Object.assign(el('td', 'sec', f.detail), {dir: 'auto'}), act);
+    tb.appendChild(tr);
+  }
+  const ct = $('#hCams'); const req = r.policy.RequiredDays;
+  [...(r.cameras || [])].sort((a, b) => (a.retentionDays || 0) - (b.retentionDays || 0)).forEach(c => {
+    const tr = el('tr'); const days = c.Health.oldest && !c.Health.oldest.startsWith('0001') ? c.retentionDays.toFixed(1) : '—';
+    const dd = el('td', null, days); if (days !== '—' && c.retentionDays < req) dd.style.color = 'var(--warn)';
+    const rec = c.Health.recorded24h / 36e11; const rc = el('td', null, c.Online ? (c.Health.checked ? rec.toFixed(1) + ' ' + t('health.h') : '—') : t('cam.off'));
+    if (c.Online && c.Health.checked && rec === 0) rc.style.color = 'var(--bad)';
+    tr.append(el('td', null, c.Device), el('td', null, c.Name), dd, rc); ct.appendChild(tr);
+  });
+}
+$('#hRun').onclick = async () => { try { await api('health.run'); healthStatus(await api('health.status')); } catch (e) { fail(e); } };
+$('#hHist').onchange = () => healthLoad(+$('#hHist').value);
+$('#hExport').onclick = async () => { try { const p = await api('health.export', {id: +$('#hHist').value || 0}); toast(t('health.exported', p.split('\\').pop())); } catch (e) { fail(e); } };
+$('#hSave').onclick = async () => { try { healthStatus(await api('health.settings', {requiredDays: +$('#hReq').value, dailyHour: +$('#hHour').value})); toast(t('users.saved')); } catch (e) { fail(e); } };
+
 // ---------- DIAG ----------
 let diagT;
 async function diagLoad() { clearInterval(diagT); const go = async () => { if (view !== 'diag') return clearInterval(diagT); try { $('#diagText').textContent = await api('diag'); } catch (e) {} }; go(); diagT = setInterval(go, 2000); }
 $('#bExport').onclick = async () => { try { const p = await api('exportDiag'); toast(t('diag.saved', p.split('\\').pop())); } catch (e) { fail(e); } };
+
+(() => { const h = $('#hHour'); const o = el('option', null, '—'); o.value = '-1'; h.appendChild(o); for (let i = 0; i < 24; i++) { const x = el('option', null, pad(i) + ':00'); x.value = String(i); h.appendChild(x); } })();
 
 // ---------- start ----------
 (async () => {

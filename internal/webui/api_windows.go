@@ -182,6 +182,32 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 			out = append(out, x)
 		}
 		return map[string]any{"groups": out, "total": len(all), "identified": withMAC}, nil
+	case "health.status":
+		return a.healthStatus(), nil
+	case "health.list":
+		return a.HealthStore.List(60)
+	case "health.get":
+		var id int64
+		_ = json.Unmarshal(args["id"], &id)
+		r, err := a.HealthStore.Get(id)
+		if err != nil {
+			return nil, nil // no report yet
+		}
+		return r, nil
+	case "health.export":
+		var id int64
+		_ = json.Unmarshal(args["id"], &id)
+		return a.exportHealthHTML(id)
+	case "health.settings":
+		if d := num("requiredDays"); d > 0 && d <= 3650 {
+			_ = a.HealthStore.SetSetting("health.requiredDays", fmt.Sprint(d))
+		}
+		var h *int
+		_ = json.Unmarshal(args["dailyHour"], &h)
+		if h != nil && *h >= -1 && *h <= 23 {
+			_ = a.HealthStore.SetSetting("health.dailyHour", fmt.Sprint(*h))
+		}
+		return a.healthStatus(), nil
 	case "mediaHealth":
 		return a.mediaReport(), nil
 	case "recDiag":

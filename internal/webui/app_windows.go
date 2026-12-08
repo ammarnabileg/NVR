@@ -24,6 +24,7 @@ import (
 	"github.com/ammarnabileg/nvr/internal/auth"
 	"github.com/ammarnabileg/nvr/internal/catalog"
 	"github.com/ammarnabileg/nvr/internal/diag"
+	"github.com/ammarnabileg/nvr/internal/health"
 	"github.com/ammarnabileg/nvr/internal/live"
 	"github.com/ammarnabileg/nvr/internal/media"
 	"github.com/ammarnabileg/nvr/internal/playback"
@@ -34,12 +35,15 @@ import (
 var indexHTML string
 
 type App struct {
-	Cat      *catalog.Service
-	Diag     *diag.Registry
-	NewVideo media.Factory
-	MediaErr error
-	DataDir  string
-	Auth     *auth.Service
+	Cat         *catalog.Service
+	Diag        *diag.Registry
+	NewVideo    media.Factory
+	MediaErr    error
+	DataDir     string
+	Auth        *auth.Service
+	HealthStore *health.Store
+
+	hr healthRunner
 
 	w      webview2.WebView
 	video  *videoLayer
@@ -121,6 +125,7 @@ func (a *App) Run() error {
 	a.w.SetHtml(indexHTML)
 	stop := make(chan struct{})
 	go a.watchdog(stop)
+	go a.healthScheduler(stop)
 	a.w.Run()
 	close(stop)
 	a.shutdown()

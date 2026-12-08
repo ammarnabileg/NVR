@@ -1,0 +1,83 @@
+package health
+
+import (
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/ammarnabileg/nvr/internal/catalog"
+	"github.com/ammarnabileg/nvr/internal/provider"
+	"github.com/ammarnabileg/nvr/internal/store"
+)
+
+func codes(r *Report) map[string]Severity {
+	m := map[string]Severity{}
+	for _, f := range r.Findings {
+		m[f.Code+"/"+f.Camera+f.Device] = f.Severity
+	}
+	return m
+}
+
+func TestEvaluateRules(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	r := &Report{Policy: DefaultPolicy(),
+		Devices: []DeviceRow{
+			{Name: "A", Health: provider.DeviceHealth{Reachable: true, DisksKnown: true, ClockKnown: true, ClockDrift: 90 * time.Second,
+				Disks:        []provider.Disk{{Name: "hdd1", Status: "ok"}, {Name: "hdd2", Status: "error"}},
+				FirmwareDate: now.AddDate(-3, 0, 0), Firmware: "V4 build 231205", DefaultAdminUser: true}},
+			{Name: "B", Error: "timeout"},
+		},
+		Cameras: []CameraRow{
+			{ID: "1", Name: "gate", Device: "A", Online: true, Health: provider.CameraHealth{Checked: true, Recorded24h: 20 * time.Hour, Oldest: now.AddDate(0, 0, -45)}},
+			{ID: "2", Name: "cash", Device: "A", Online: true, Health: provider.CameraHealth{Checked: true, Recorded24h: 0, Oldest: now.AddDate(0, 0, -10)}},
+			{ID: "3", Name: "store", Device: "A", Online: false},
+			{ID: "4", Name: "x", Device: "B", Online: false}, // device-level only
+		}}
+	Evaluate(r, nil, now)
+	c := codes(r)
+	want := map[string]Severity{
+		"disk.fault/A": Critical, "clock.drift/A": High, "firmware.old/A": Warn, "security.adminAccount/A": Warn,
+		"security.http/A": Info, "device.unreachable/B": Critical,
+		"camera.noRecording24h/cashA": Critical, "retention.short/cashA": High, "camera.offline/storeA": High,
+	}
+	for k, s := range want {
+		if c[k] != s {
+			t.Errorf("%s: want %s got %q", k, s, c[k])
+		}
+	}
+	if _, ok := c["camera.offline/xB"]; ok {
+		t.Error("camera of an unreachable device reported twice")
+	}
+	if _, ok := c["retention.short/gateA"]; ok {
+		t.Error("45 days flagged short against 30")
+	}
+	if r.Findings[0].Severity != Critical || r.Summary["critical"] != 3 || r.Summary["retentionMinDays"] != 10 {
+		t.Fatalf("order/summary wrong: %+v %v", r.Findings[0], r.Summary)
+	}
+}
+
+func TestStoreRoundTrip(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "h.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	s := NewStore(db)
+	r := &Report{GeneratedAt: time.Now().UTC(), Policy: DefaultPolicy(), Summary: map[string]int{"critical": 2}}
+	id, err := s.Save(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Get(0)
+	if err != nil || got.Summary["critical"] != 2 {
+		t.Fatal(got, err)
+	}
+	if l, _ := s.List(10); len(l) != 1 || l[0].ID != id {
+		t.Fatal(l)
+	}
+	s.SetSetting("health.requiredDays", "90")
+	if s.Policy().RequiredDays != 90 {
+		t.Fatal("setting not applied")
+	}
+	_ = catalog.DupGroup{}
+}

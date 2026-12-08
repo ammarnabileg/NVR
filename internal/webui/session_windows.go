@@ -56,7 +56,9 @@ var methodPerm = map[string]auth.Perm{
 	"devices": auth.PermDevices, "saveDevice": auth.PermDevices, "deleteDevice": auth.PermDevices,
 	"testDevice": auth.PermDevices, "syncDevice": auth.PermDevices, "resetPin": auth.PermDevices,
 	"diag": auth.PermDiag, "exportDiag": auth.PermDiag,
-	"recStatus": auth.PermDevices, "recDiag": auth.PermDevices, "duplicates": auth.PermDevices, "mediaHealth": auth.PermLive, "renameOnDevice": auth.PermDevices, "manualRecord": auth.PermDevices,
+	"recStatus": auth.PermDevices, "recDiag": auth.PermDevices, "duplicates": auth.PermDevices, "mediaHealth": auth.PermLive,
+	"health.status": auth.PermDiag, "health.list": auth.PermDiag, "health.get": auth.PermDiag, "health.export": auth.PermDiag,
+	"health.settings": auth.PermDevices, "renameOnDevice": auth.PermDevices, "manualRecord": auth.PermDevices,
 }
 
 var publicMethods = map[string]bool{"session": true, "setup": true, "login": true}
@@ -110,6 +112,12 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 		}
 		_ = a.Auth.Audit(u.Username, "password.changed", "self")
 		return nil, nil
+	}
+	if method == "health.run" {
+		if !u.Role.Can(auth.PermDiag) {
+			return nil, errForbidden
+		}
+		return nil, a.startHealth(u.Username)
 	}
 	if strings.HasPrefix(method, "users.") || method == "audit" {
 		if !u.Role.Can(auth.PermUsers) {
