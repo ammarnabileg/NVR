@@ -14,10 +14,21 @@ Pop-Location
 
 # 2) Build (pure Go, no cgo: SQLite = modernc.org/sqlite, libmpv loaded at runtime).
 $env:GOOS = "windows"; $env:GOARCH = "amd64"; $env:CGO_ENABLED = "0"
-go build -trimpath -ldflags "-H windowsgui -s -w" -o "$out\NVRViewer.exe" .\cmd\viewer
-go build -trimpath -o "$out\nvrprobe.exe" .\cmd\nvrprobe
+# Build to a temp file, check, then replace: a running/locked exe or a failed
+# build must never leave a half-written binary ("This app can't run on your PC").
+function Build-Exe($name, $pkg, $flags) {
+  $tmp = "$out\$name.new"
+  Remove-Item $tmp -ErrorAction SilentlyContinue
+  go build -trimpath @flags -o $tmp $pkg
+  if ($LASTEXITCODE -ne 0 -or -not (Test-Path $tmp) -or (Get-Item $tmp).Length -lt 100000) { throw "build of $name failed" }
+  try { Move-Item -Force $tmp "$out\$name" -ErrorAction Stop }
+  catch { throw "$name is in use (still running?). Close it and run build again." }
+  Write-Host "built $name"
+}
+Build-Exe "NVRViewer.exe" ".\cmd\viewer" @("-ldflags", "-H windowsgui -s -w")
+Build-Exe "nvrprobe.exe" ".\cmd\nvrprobe" @()
 # Same app with a console window: shows panics/errors directly (diagnostics only).
-go build -trimpath -o "$out\NVRViewer-debug.exe" .\cmd\viewer
+Build-Exe "NVRViewer-debug.exe" ".\cmd\viewer" @()
 
 # 3) Native video engine: copy libmpv-2.dll (x64) next to the exe.
 #    Source: https://mpv.io/installation/ -> Windows builds (e.g. shinchiro
