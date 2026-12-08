@@ -131,6 +131,16 @@ func main() {
 		if *verbose {
 			fmt.Println(sc.Raw)
 		}
+	case "events": // listen to the device event stream for -timeout and print every event
+		ch := make(chan provider.DeviceEvent, 16)
+		go func() {
+			for e := range ch {
+				fmt.Printf("%s type=%s active=%v channel=%s detail=%q\n", e.Time.Local().Format("15:04:05"), e.Type, e.Active, e.Channel, e.Detail)
+			}
+		}()
+		fmt.Fprintln(os.Stderr, "listening… trigger motion / line crossing in front of a camera; stops at -timeout")
+		err := p.Events(ctx, cfg, ch)
+		fmt.Println("stream ended:", err)
 	case "recdiag":
 		for _, c := range p.DiagnoseRecording(ctx, cfg, findCh()) {
 			fmt.Printf("[%s] %-14s %s\n", strings.ToUpper(string(c.Status)), c.ID, c.Detail)

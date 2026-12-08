@@ -7,6 +7,7 @@
 package webui
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -24,6 +25,7 @@ import (
 	"github.com/ammarnabileg/nvr/internal/auth"
 	"github.com/ammarnabileg/nvr/internal/catalog"
 	"github.com/ammarnabileg/nvr/internal/diag"
+	"github.com/ammarnabileg/nvr/internal/events"
 	"github.com/ammarnabileg/nvr/internal/health"
 	"github.com/ammarnabileg/nvr/internal/live"
 	"github.com/ammarnabileg/nvr/internal/media"
@@ -42,6 +44,8 @@ type App struct {
 	DataDir     string
 	Auth        *auth.Service
 	HealthStore *health.Store
+	Events      *events.Store
+	evl         *events.Listener
 
 	hr healthRunner
 
@@ -126,6 +130,24 @@ func (a *App) Run() error {
 	stop := make(chan struct{})
 	go a.watchdog(stop)
 	go a.healthScheduler(stop)
+	if a.Events != nil {
+		a.evl = &events.Listener{Cat: a.Cat, Store: a.Events, Logf: logf, MapChan: mapEventChannel}
+		go func() {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			t := time.NewTicker(time.Minute)
+			defer t.Stop()
+			for {
+				a.evl.Sync(ctx)
+				a.Events.Prune(180)
+				select {
+				case <-stop:
+					return
+				case <-t.C:
+				}
+			}
+		}()
+	}
 	a.w.Run()
 	close(stop)
 	a.shutdown()

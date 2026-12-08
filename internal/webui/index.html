@@ -87,6 +87,11 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
 .sev{font-weight:700}.sev.critical{color:var(--bad)}.sev.high{color:#ffa35c}.sev.warn{color:var(--warn)}.sev.info{color:var(--dim)}
 .mini.on{background:var(--accentBg);border-color:var(--accent)}
 .panel{background:linear-gradient(180deg,rgba(15,35,62,.85),rgba(9,22,40,.9));border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 0 0 1px rgba(53,167,255,.06) inset,0 8px 24px rgba(0,0,0,.25)}
+.badge{position:absolute;top:-4px;inset-inline-end:-6px;background:var(--bad);color:#fff;border-radius:9px;font-size:10px;padding:1px 5px;font-weight:700}
+.kv{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:5px 0}.kv b{font-weight:500;text-align:end}
+.note{font-size:12px;color:var(--muted);border-inline-start:2px solid var(--line2);padding-inline-start:8px}
+.evst.new{color:var(--warn)}.evst.progress{color:var(--accent)}.evst.closed{color:var(--dim)}
+button.danger{border-color:#6b2633;color:var(--bad)}
 .panel canvas{width:100%;display:block}
 td,.kpi b{unicode-bidi:isolate}
 .panel h4{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
@@ -139,6 +144,7 @@ header{background:linear-gradient(180deg,#0b1a2e,#081424)}
     <button data-v="dash" data-perm="diag"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span data-i="nav.dash"></span></button>
     <button data-v="live" data-perm="live"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg><span data-i="nav.live"></span></button>
     <button data-v="pb" data-perm="playback"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/></svg><span data-i="nav.pb"></span></button>
+    <button data-v="events" data-perm="live"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/></svg><span data-i="nav.events"></span></button>
     <button data-v="dev" data-perm="devices"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/></svg><span data-i="nav.dev"></span></button>
     <button data-v="health" data-perm="diag"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span data-i="nav.health"></span></button>
     <button data-v="storage" data-perm="diag"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg><span data-i="nav.storage"></span></button>
@@ -147,6 +153,7 @@ header{background:linear-gradient(180deg,#0b1a2e,#081424)}
     <button data-v="diag" data-perm="diag"><svg viewBox="0 0 24 24"><path d="M14 7l3-3 3 3-3 3M17 4v7a6 6 0 01-12 0V4"/></svg><span data-i="nav.diag"></span></button>
   </nav>
   <div class="hstat">
+    <button id="bell" class="icon hide" style="position:relative" aria-label="events"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 16V11a6 6 0 1112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/></svg><span id="bellN" class="badge hide"></span></button>
     <span id="hdev"></span><span class="clock" id="hclock"></span>
     <button class="langBtn" id="langBtn"></button>
     <button id="meBtn" title=""></button>
@@ -166,6 +173,33 @@ header{background:linear-gradient(180deg,#0b1a2e,#081424)}
       <div class="panel"><h4 data-i="dash.branches"></h4><div class="scroll" style="max-height:300px"><table><thead><tr><th>#</th><th data-i="dash.branch"></th><th data-i="dash.online"></th><th data-i="dash.offline"></th><th data-i="dash.noRec"></th><th data-i="health.c.minDays"></th><th></th></tr></thead><tbody id="dBranches"></tbody></table></div></div>
       <div class="panel"><h4 data-i="dash.vendors"></h4><canvas id="dDonut"></canvas><div class="sec" data-i="dash.vendorsNote"></div></div>
     </div>
+  </main>
+</section>
+
+<!-- EVENT CENTER -->
+<section class="view" id="v-events">
+  <aside>
+    <div class="sec" style="font-weight:700;font-size:14px;color:var(--text)" data-i="ev.filters"></div>
+    <label class="f"><span data-i="ev.period"></span><select id="eHours"><option value="24" data-i="ev.h24"></option><option value="168" data-i="ev.d7"></option><option value="720" data-i="ev.d30"></option><option value="0" data-i="ev.all"></option></select></label>
+    <label class="f"><span data-i="ev.type"></span><select id="eType"><option value="" data-i="health.all"></option></select></label>
+    <label class="f"><span data-i="health.col.sev"></span><select id="eSev"><option value="" data-i="health.all"></option><option value="critical" data-i="ev.sev.critical"></option><option value="medium" data-i="ev.sev.medium"></option><option value="info" data-i="ev.sev.info"></option></select></label>
+    <label class="f"><span data-i="col.status"></span><select id="eStatus"><option value="" data-i="health.all"></option><option value="new" data-i="ev.st.new"></option><option value="progress" data-i="ev.st.progress"></option><option value="closed" data-i="ev.st.closed"></option></select></label>
+    <label class="f"><span data-i="health.col.device"></span><select id="eDev"><option value="" data-i="health.all"></option></select></label>
+    <label class="f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="eHideMotion" checked style="width:auto"><span data-i="ev.hideMotion"></span></label>
+    <div class="sec" id="eConn" style="margin-top:auto"></div>
+    <div class="sec" data-i="ev.setupHint" style="line-height:1.6"></div>
+  </aside>
+  <main class="scrollmain" style="gap:12px">
+    <div class="kpis" id="eKpi"></div>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;flex-shrink:0">
+      <div class="panel" style="display:flex;flex-direction:column;gap:8px;min-width:0">
+        <div class="row"><input type="search" id="eQ" data-ph="ev.searchPh" style="max-width:340px"><span class="grow"></span><button id="eRefresh" data-i="dash.refresh"></button></div>
+        <div class="scroll" style="max-height:44vh"><table><thead><tr><th data-i="col.time"></th><th data-i="ev.type"></th><th data-i="ev.source"></th><th data-i="col.detail"></th><th data-i="health.col.sev"></th><th data-i="col.status"></th><th data-i="ev.assignee"></th></tr></thead><tbody id="eRows"></tbody></table></div>
+        <div class="row"><button id="ePrev" class="mini">‹</button><span class="sec" id="ePage"></span><button id="eNext" class="mini">›</button></div>
+      </div>
+      <div class="panel" id="eDetail" style="display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+    <div class="panel" style="flex-shrink:0"><h4 data-i="ev.chart"></h4><canvas id="eHist"></canvas></div>
   </main>
 </section>
 
@@ -344,6 +378,16 @@ const I18N = {
     search: 'بحث', 'search.ph': 'كاميرا، جهاز أو مجموعة', 'live.groups': 'المجموعات والتوزيعات المحفوظة',
     'live.treeHint': 'الأجهزة — «الكل» يعرض كل كاميرات الجهاز. اسحب كاميرا إلى أي مربع، واسحب شريط أي مربع لنقله أو تبديله', 'live.layout': 'التوزيع',
     'live.clear': 'تفريغ المربع', 'live.zoom': 'تكبير المربع', 'live.saveLayout': 'حفظ التوزيع', 'live.saveGroup': 'حفظ كمجموعة',
+    'nav.events': 'التنبيهات', 'ev.today': 'أحداث آخر 24 ساعة', 'ev.sev.critical': 'حرجة', 'ev.sev.medium': 'متوسطة', 'ev.sev.info': 'معلوماتية',
+    'ev.st.new': 'غير معالجة', 'ev.st.progress': 'تحت المتابعة', 'ev.st.closed': 'مغلقة', 'ev.filters': 'عوامل التصفية', 'ev.period': 'الفترة', 'ev.h24': 'آخر 24 ساعة', 'ev.d7': 'آخر 7 أيام', 'ev.d30': 'آخر 30 يومًا', 'ev.all': 'الكل',
+    'ev.type': 'النوع', 'ev.source': 'المصدر', 'ev.assignee': 'المكلّف', 'ev.hideMotion': 'إخفاء أحداث الحركة', 'ev.searchPh': 'بحث في الأحداث (كاميرا، جهاز، وصف)',
+    'ev.none': 'لا توجد أحداث بهذه التصفية', 'ev.page': 'صفحة {0} من {1} · الإجمالي {2}', 'ev.pick': 'اختر حدثًا لعرض تفاصيله', 'ev.chart': 'الأحداث خلال آخر 24 ساعة',
+    'ev.openPb': 'فتح التسجيل', 'ev.openLive': 'فتح البث', 'ev.assignMe': 'تكليفي بالمتابعة', 'ev.note': 'إضافة ملاحظة', 'ev.close': 'إغلاق الحدث', 'ev.reopen': 'إعادة فتح', 'ev.history': 'سجل المتابعة',
+    'ev.conn': 'الاتصال بأحداث الأجهزة: {0} من {1}',
+    'ev.setupHint': 'لا تصل الأحداث إلا إذا فُعّل «Notify Surveillance Center» في Linkage لكل حدث على الـNVR، وكان حساب الجهاز يملك صلاحية الإنذارات.',
+    'evt.videoloss': 'فقدان الفيديو', 'evt.shelteralarm': 'تغطية/عبث بالكاميرا', 'evt.linedetection': 'عبور خط', 'evt.fielddetection': 'دخول منطقة', 'evt.regionentrance': 'دخول منطقة',
+    'evt.regionexiting': 'خروج من منطقة', 'evt.vmd': 'حركة', 'evt.diskerror': 'خطأ هارد', 'evt.diskfull': 'امتلاء هارد', 'evt.illaccess': 'محاولة دخول غير مصرح', 'evt.device.offline': 'انقطاع اتصال الجهاز', 'evt.device.online': 'عودة اتصال الجهاز',
+    'evt.nicbroken': 'انقطاع شبكة الجهاز', 'evt.ipconflict': 'تعارض IP',
     'nav.dash': 'لوحة التحكم', 'nav.storage': 'التخزين', 'nav.perf': 'الأداء',
     'dash.cams': 'إجمالي الكاميرات', 'dash.online': 'متصلة', 'dash.offline': 'غير متصلة', 'dash.recording': 'تسجّل (آخر 24س)', 'dash.issues': 'مشاكل حرجة/عالية', 'dash.req': 'المطلوب {0} يومًا',
     'dash.needReport': 'شغّل فحص صحة النظام أولًا', 'dash.chart7': 'حالة التسجيل خلال آخر 7 أيام', 'dash.lgOk': 'تسجيل سليم', 'dash.lgPart': 'تسجيل متقطع/بالحركة', 'dash.lgNone': 'لا تسجيل/مفصولة',
@@ -445,6 +489,16 @@ const I18N = {
     search: 'Search', 'search.ph': 'Camera, device or group', 'live.groups': 'Groups and saved layouts',
     'live.treeHint': 'Devices — “All” shows every camera of a device. Drag a camera onto any tile; drag a tile’s title bar to move or swap it', 'live.layout': 'Layout',
     'live.clear': 'Clear tile', 'live.zoom': 'Zoom tile', 'live.saveLayout': 'Save layout', 'live.saveGroup': 'Save as group',
+    'nav.events': 'Events', 'ev.today': 'Events, last 24h', 'ev.sev.critical': 'Critical', 'ev.sev.medium': 'Medium', 'ev.sev.info': 'Info',
+    'ev.st.new': 'Unhandled', 'ev.st.progress': 'In progress', 'ev.st.closed': 'Closed', 'ev.filters': 'Filters', 'ev.period': 'Period', 'ev.h24': 'Last 24 hours', 'ev.d7': 'Last 7 days', 'ev.d30': 'Last 30 days', 'ev.all': 'All',
+    'ev.type': 'Type', 'ev.source': 'Source', 'ev.assignee': 'Assignee', 'ev.hideMotion': 'Hide motion events', 'ev.searchPh': 'Search events (camera, device, description)',
+    'ev.none': 'No events for this filter', 'ev.page': 'Page {0} of {1} · total {2}', 'ev.pick': 'Choose an event to see details', 'ev.chart': 'Events in the last 24 hours',
+    'ev.openPb': 'Open recording', 'ev.openLive': 'Open live', 'ev.assignMe': 'Assign to me', 'ev.note': 'Add note', 'ev.close': 'Close event', 'ev.reopen': 'Reopen', 'ev.history': 'Follow-up history',
+    'ev.conn': 'Device event connections: {0} of {1}',
+    'ev.setupHint': 'Events arrive only if “Notify Surveillance Center” is enabled in each event’s Linkage on the NVR and the device account has alarm permission.',
+    'evt.videoloss': 'Video loss', 'evt.shelteralarm': 'Camera tampering', 'evt.linedetection': 'Line crossing', 'evt.fielddetection': 'Intrusion', 'evt.regionentrance': 'Region entrance',
+    'evt.regionexiting': 'Region exit', 'evt.vmd': 'Motion', 'evt.diskerror': 'Disk error', 'evt.diskfull': 'Disk full', 'evt.illaccess': 'Illegal access', 'evt.device.offline': 'Device connection lost', 'evt.device.online': 'Device connection restored',
+    'evt.nicbroken': 'Device network down', 'evt.ipconflict': 'IP conflict',
     'nav.dash': 'Dashboard', 'nav.storage': 'Storage', 'nav.perf': 'Performance',
     'dash.cams': 'Total cameras', 'dash.online': 'Online', 'dash.offline': 'Offline', 'dash.recording': 'Recording (24h)', 'dash.issues': 'Critical/high issues', 'dash.req': 'required {0} days',
     'dash.needReport': 'Run a system health check first', 'dash.chart7': 'Recording status, last 7 days', 'dash.lgOk': 'Healthy', 'dash.lgPart': 'Partial / motion', 'dash.lgNone': 'Not recording / offline',
@@ -623,7 +677,7 @@ function enter(s) {
   $('#meBtn').textContent = s.user.username + ' · ' + t('role')[s.user.role];
   view = null;
   api('init').then(i => { const b = $('#mediaBanner'); b.classList.toggle('hide', !i.mediaErr); b.textContent = t('media.missing') + (i.mediaErr || ''); }).catch(() => {});
-  show(can('diag') ? 'dash' : 'live');
+  show(can('diag') ? 'dash' : 'live'); bellTick();
 }
 $('#langBtn').onclick = async () => { LANG = LANG === 'ar' ? 'en' : 'ar'; try { await api('setLang', {lang: LANG}); } catch (e) {} applyLang(); $('#meBtn').textContent = session.user.username + ' · ' + t('role')[session.user.role]; const v = view; view = null; show(v); };
 $('#meBtn').onclick = async () => {
@@ -662,6 +716,7 @@ function show(v) {
   if (v === 'users') usersLoad();
   if (v === 'health') healthLoad();
   if (v === 'dash') dashLoad();
+  if (v === 'events') evInit();
   if (v === 'storage') storLoad();
   if (v === 'perf') { pf.cpu = []; pf.sys = []; pf.net = []; clearInterval(pf.timer); perfTick(); pf.timer = setInterval(perfTick, 1500); }
   if (v === 'pb') { pbChosen(); spanBtns(); loadTree('ptree', $('#pq').value, pbTreeCam); drawTL(); }
@@ -1354,6 +1409,76 @@ async function perfTick() {
 }
 
 $('#sRefresh').onclick = storLoad;
+
+// ---------- EVENT CENTER ----------
+const ev = {page: 0, sel: null, rows: [], timer: null};
+const EV_TYPES = ['videoloss', 'shelteralarm', 'linedetection', 'fielddetection', 'regionentrance', 'regionexiting', 'vmd', 'diskerror', 'diskfull', 'illaccess', 'device.offline', 'device.online'];
+const evName = tp => { const k = 'evt.' + tp; const v = t(k); return v === k ? tp : v; };
+function evFilters() { return {Hours: +$('#eHours').value, Severity: $('#eSev').value, Type: $('#eType').value, Status: $('#eStatus').value, DeviceID: $('#eDev').value, Q: $('#eQ').value, HideMotion: $('#eHideMotion').checked, Page: ev.page}; }
+async function evInit() {
+  const ty = $('#eType'); if (ty.options.length <= 1) EV_TYPES.forEach(x => { const o = el('option', null, evName(x)); o.value = x; ty.appendChild(o); });
+  const dv2 = $('#eDev'); dv2.length = 1;
+  try { (await api('devices') || []).forEach(d => { const o = el('option', null, d.name); o.value = d.id; dv2.appendChild(o); }); } catch (e) {}
+  evLoad();
+}
+async function evLoad() {
+  let r, st; try { [r, st] = await Promise.all([api('ev.list', evFilters()), api('ev.stats')]); } catch (e) { return fail(e); }
+  ev.rows = r.events || [];
+  const s = st.stats || {}, k = $('#eKpi'); k.textContent = '';
+  k.append(card(IC.bell, s.total || 0, t('ev.today')), card(IC.off, s.critical || 0, t('ev.sev.critical'), s.critical ? 'bad' : 'ok'), card(IC.bell, s.medium || 0, t('ev.sev.medium'), s.medium ? 'warn' : ''),
+    card(IC.ok, s.info || 0, t('ev.sev.info')), card(IC.bell, s['status.new'] || 0, t('ev.st.new'), s['status.new'] ? 'warn' : 'ok'), card(IC.clock, s['status.progress'] || 0, t('ev.st.progress')));
+  const lis = Object.values(st.listeners || {}); const okN = lis.filter(x => x === 'connected').length;
+  $('#eConn').textContent = t('ev.conn', okN, lis.length); $('#eConn').style.color = okN < lis.length ? 'var(--warn)' : 'var(--ok)';
+  stackBars($('#eHist'), (st.hist || []).map((h, i) => ({label: i % 3 === 0 ? pad(new Date(st.since + i * 36e5).getHours()) + ':00' : '', values: {c: h[0], m: h[1], i: h[2]}})), ['c', 'm', 'i'], ['#ef5350', '#f2c94c', '#35a7ff'], {empty: t('ev.none')});
+  const tb = $('#eRows'); tb.textContent = '';
+  for (const e of ev.rows) {
+    const tr = el('tr'); if (ev.sel && ev.sel.id === e.id) tr.classList.add('sel');
+    const d = new Date(e.ts);
+    tr.append(el('td', null, ymd(d) + ' ' + hms(d)), el('td', null, evName(e.type) + (e.count > 1 ? ' ×' + e.count : '')), el('td', null, e.camera || e.device), el('td', 'sec', e.detail),
+      el('td', 'sev ' + (e.severity === 'medium' ? 'warn' : e.severity), t('ev.sev.' + e.severity)), el('td', 'evst ' + e.status, t('ev.st.' + e.status)), el('td', 'sec', e.assignee || '—'));
+    tr.onclick = () => { ev.sel = e; evDetail(); tb.querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); tr.classList.add('sel'); };
+    tb.appendChild(tr);
+  }
+  if (!ev.rows.length) tb.appendChild(Object.assign(el('tr'), {})).append(Object.assign(el('td', 'sec', t('ev.none')), {colSpan: 7}));
+  $('#ePage').textContent = t('ev.page', ev.page + 1, Math.max(1, Math.ceil(r.total / 50)), r.total);
+  $('#ePrev').disabled = ev.page === 0; $('#eNext').disabled = (ev.page + 1) * 50 >= r.total;
+  if (ev.sel) { const n = ev.rows.find(x => x.id === ev.sel.id); if (n) { ev.sel = n; evDetail(); } }
+}
+function evDetail() {
+  const e = ev.sel, box = $('#eDetail'); box.textContent = '';
+  if (!e) { box.append(el('div', 'sec', t('ev.pick'))); return; }
+  const d = new Date(e.ts);
+  const row = (k, v) => { const r = el('div', 'kv'); r.append(el('span', 'sec', k), el('b', null, v)); box.append(r); };
+  const h = el('div', 'row'); h.append(el('b', null, evName(e.type)), el('span', 'sev ' + (e.severity === 'medium' ? 'warn' : e.severity), t('ev.sev.' + e.severity))); box.append(h);
+  row(t('col.time'), ymd(d) + ' ' + hms(d) + (e.count > 1 ? ' → ' + hms(new Date(e.lastTs)) + ' (×' + e.count + ')' : ''));
+  row(t('health.col.device'), e.device); row(t('col.camera'), (e.camera || '—') + (e.channel ? ' (ch ' + e.channel + ')' : ''));
+  row(t('col.detail'), e.detail || '—'); row(t('col.status'), t('ev.st.' + e.status) + (e.assignee ? ' · ' + e.assignee : ''));
+  const acts = el('div', 'two');
+  const mk = (txt, f, cls) => { const b = el('button', cls || '', txt); b.onclick = f; acts.append(b); return b; };
+  if (e.cameraId && can('playback')) mk(t('ev.openPb'), () => { pb.chosen = [{ID: e.cameraId, Label: e.camera}]; const s0 = new Date(d.getTime() - 10e3); $('#pdate').value = ymd(s0); $('#ptime').value = hms(s0); show('pb'); pbChosen(); setTimeout(() => $('#bOpen').click(), 300); }, 'primary');
+  if (e.cameraId) mk(t('ev.openLive'), () => { show('live'); setTimeout(() => { live.cells[live.sel] = e.cameraId; liveApply(); }, 300); });
+  if (can('playback')) {
+    mk(t('ev.assignMe'), () => evUpd({Assignee: '@me', Status: e.status === 'new' ? 'progress' : ''}));
+    mk(t('ev.note'), async () => { const n = await promptText(t('ev.note')); if (n) evUpd({Note: n}); });
+    if (e.status !== 'closed') mk(t('ev.close'), () => evUpd({Status: 'closed'}), 'danger'); else mk(t('ev.reopen'), () => evUpd({Status: 'progress'}));
+  }
+  box.append(acts);
+  if (e.notes && e.notes.length) { box.append(el('div', 'sec', t('ev.history'))); e.notes.slice().reverse().forEach(n => box.append(el('div', 'note', hms(new Date(n.ts)) + ' · ' + n.user + ': ' + n.text))); }
+}
+async function evUpd(x) { try { await api('ev.update', Object.assign({ID: ev.sel.id}, x)); evLoad(); bellTick(); } catch (e) { fail(e); } }
+['eHours', 'eSev', 'eType', 'eStatus', 'eDev', 'eHideMotion'].forEach(id => $('#' + id).onchange = () => { ev.page = 0; evLoad(); });
+$('#eQ').oninput = () => debounce(() => { ev.page = 0; evLoad(); });
+$('#ePrev').onclick = () => { ev.page = Math.max(0, ev.page - 1); evLoad(); };
+$('#eNext').onclick = () => { ev.page++; evLoad(); };
+$('#eRefresh').onclick = evLoad;
+// header bell: open (non-motion) events not yet handled
+async function bellTick() {
+  if (!session.user || !can('live')) return;
+  try { const st = await api('ev.stats'); const n = (st.stats || {}).openAll || 0; const b = $('#bell'); b.classList.remove('hide'); $('#bellN').textContent = n > 99 ? '99+' : String(n); $('#bellN').classList.toggle('hide', !n); } catch (e) {}
+  if (view === 'events') evLoad();
+}
+setInterval(bellTick, 5000);
+$('#bell').onclick = () => show('events');
 
 // ---------- DIAG ----------
 let diagT;

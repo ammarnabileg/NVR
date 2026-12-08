@@ -93,6 +93,26 @@ var migrations = []string{
 		raw TEXT NOT NULL
 	);
 	CREATE INDEX schedule_backups_cam ON schedule_backups(camera_id, id);`,
+	// v6: event center
+	`CREATE TABLE events (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		ts TEXT NOT NULL,
+		last_ts TEXT NOT NULL,
+		device_id TEXT NOT NULL,
+		device_name TEXT NOT NULL,
+		camera_id TEXT NOT NULL DEFAULT '',
+		camera_name TEXT NOT NULL DEFAULT '',
+		channel TEXT NOT NULL DEFAULT '',
+		type TEXT NOT NULL,
+		severity TEXT NOT NULL,
+		count INTEGER NOT NULL DEFAULT 1,
+		detail TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL DEFAULT 'new',
+		assignee TEXT NOT NULL DEFAULT '',
+		notes TEXT NOT NULL DEFAULT '[]'
+	);
+	CREATE INDEX events_ts ON events(ts);
+	CREATE INDEX events_open ON events(status, ts);`,
 }
 
 // Open opens (or creates) the database at path; use ":memory:" in tests.

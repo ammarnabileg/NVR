@@ -258,6 +258,23 @@ type ScheduleManager interface {
 	RestoreSchedule(ctx context.Context, cfg DeviceConfig, ch Channel, raw string) error
 }
 
+// ---- events ----
+
+// DeviceEvent is one notification from an NVR (motion, line crossing, video
+// loss, tampering, disk errors...). Type is the device's own word, lower-cased.
+type DeviceEvent struct {
+	Time    time.Time
+	Type    string
+	Active  bool // false = the condition ended / heartbeat
+	Channel string
+	Detail  string
+}
+
+// EventSource streams events until ctx ends or the connection drops.
+type EventSource interface {
+	Events(ctx context.Context, cfg DeviceConfig, out chan<- DeviceEvent) error
+}
+
 // Provider is the full connector.
 type Provider interface {
 	Vendor() string

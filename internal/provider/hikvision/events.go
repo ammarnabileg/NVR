@@ -1,0 +1,163 @@
+package hikvision
+
+import (
+	"bufio"
+	"context"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/icholy/digest"
+
+	"github.com/ammarnabileg/nvr/internal/provider"
+)
+
+// Event stream: GET /ISAPI/Event/notification/alertStream, a never-ending
+// multipart/mixed response; each XML part is an EventNotificationAlert.
+// Layout from the ISAPI documentation — to be verified with
+// `nvrprobe events` on the field firmware. Image/JSON parts are skipped.
+// The NVR only sends events whose linkage includes "Notify Surveillance
+// Center".
+
+type alertXML struct {
+	ChannelID    string `xml:"channelID"`
+	DynChannelID string `xml:"dynChannelID"`
+	DateTime     string `xml:"dateTime"`
+	EventType    string `xml:"eventType"`
+	EventState   string `xml:"eventState"`
+	Description  string `xml:"eventDescription"`
+	ActivePosts  int    `xml:"activePostCount"`
+	Target       string `xml:"DetectionRegionList>DetectionRegionEntry>detectionTarget"`
+}
+
+// Events streams device events until ctx ends or the connection drops.
+func (p *Provider) Events(ctx context.Context, cfg provider.DeviceConfig, out chan<- provider.DeviceEvent) error {
+	c := newClient(cfg) // for base URL + TLS settings
+	// streaming request: no overall timeout, own connection (not counted in
+	// the per-device semaphore, it is held open permanently)
+	tr := c.http.Transport.(*digest.Transport)
+	hc := &http.Client{Transport: &digest.Transport{Username: tr.Username, Password: tr.Password, Transport: tr.Transport}}
+	req, err := http.NewRequestWithContext(ctx, "GET", c.base+"/ISAPI/Event/notification/alertStream", nil)
+	if err != nil {
+		return err
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return provider.Errorf(provider.KindOffline, err, "alertStream")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return classify(resp.StatusCode, b, "GET alertStream")
+	}
+	clk := p.clock(ctx, cfg, c)
+	return readAlertStream(resp.Header.Get("Content-Type"), resp.Body, clk, func(e provider.DeviceEvent) {
+		select {
+		case out <- e:
+		case <-ctx.Done():
+		}
+	})
+}
+
+// readAlertStream parses the multipart stream; tolerant of firmwares that
+// send bare concatenated XML documents instead of proper parts.
+func readAlertStream(contentType string, body io.Reader, clk wireClock, emit func(provider.DeviceEvent)) error {
+	_, params, _ := mime.ParseMediaType(contentType)
+	if b := params["boundary"]; b != "" {
+		mr := multipart.NewReader(body, b)
+		for {
+			part, err := mr.NextPart()
+			if err != nil {
+				if errors.Is(err, io.EOF) {
+					return io.ErrUnexpectedEOF // stream must not end
+				}
+				return err
+			}
+			ct := part.Header.Get("Content-Type")
+			data, err := io.ReadAll(io.LimitReader(part, 1<<20))
+			if err != nil {
+				return err
+			}
+			if ct != "" && !strings.Contains(ct, "xml") {
+				continue // pictures / JSON
+			}
+			if e, ok := parseAlert(data, clk); ok {
+				emit(e)
+			}
+		}
+	}
+	// fallback: scan for <EventNotificationAlert ...>...</EventNotificationAlert>
+	br := bufio.NewReaderSize(body, 64<<10)
+	var buf strings.Builder
+	for {
+		line, err := br.ReadString('\n')
+		buf.WriteString(line)
+		if i := strings.Index(buf.String(), "</EventNotificationAlert>"); i >= 0 {
+			s := buf.String()
+			start := strings.Index(s, "<EventNotificationAlert")
+			if start >= 0 {
+				if e, ok := parseAlert([]byte(s[start:i+len("</EventNotificationAlert>")]), clk); ok {
+					emit(e)
+				}
+			}
+			rest := s[i+len("</EventNotificationAlert>"):]
+			buf.Reset()
+			buf.WriteString(rest)
+		}
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return io.ErrUnexpectedEOF
+			}
+			return err
+		}
+	}
+}
+
+func parseAlert(data []byte, clk wireClock) (provider.DeviceEvent, bool) {
+	var a alertXML
+	if err := xml.Unmarshal(data, &a); err != nil || a.EventType == "" {
+		return provider.DeviceEvent{}, false
+	}
+	t, err := clk.parse(a.DateTime)
+	if err != nil {
+		t = time.Now().UTC()
+	}
+	ch := a.DynChannelID
+	if ch == "" {
+		ch = a.ChannelID
+	}
+	return provider.DeviceEvent{
+		Time:    t,
+		Type:    strings.ToLower(a.EventType),
+		Active:  !strings.EqualFold(a.EventState, "inactive"),
+		Channel: ch,
+		Detail:  strings.TrimSpace(a.Description + targetSuffix(a.Target)),
+	}, true
+}
+
+func targetSuffix(t string) string {
+	if t == "" {
+		return ""
+	}
+	return " (" + t + ")"
+}
+
+// ChannelKeyForEvent maps an event channel number to the catalog key.
+func ChannelKeyForEvent(ch string) string {
+	if n, err := strconv.Atoi(ch); err == nil && n > 0 {
+		return fmt.Sprintf("ip:%d", n)
+	}
+	return ""
+}
+
+var _ provider.EventSource = (*Provider)(nil)

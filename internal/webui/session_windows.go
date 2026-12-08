@@ -132,6 +132,24 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 			return nil, a.restoreSchedule(u.Username, in.ID)
 		}
 	}
+	switch method {
+	case "ev.list", "ev.stats":
+		if !u.Role.Can(auth.PermLive) {
+			return nil, errForbidden
+		}
+		if a.Events == nil {
+			return nil, errForbidden
+		}
+		if method == "ev.list" {
+			return a.evList(raw)
+		}
+		return a.evStats()
+	case "ev.update":
+		if !u.Role.Can(auth.PermPlayback) || a.Events == nil {
+			return nil, errForbidden
+		}
+		return nil, a.evUpdate(u.Username, raw)
+	}
 	if method == "health.run" {
 		if !u.Role.Can(auth.PermDiag) {
 			return nil, errForbidden
