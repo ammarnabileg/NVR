@@ -66,7 +66,9 @@ func (p *Provider) Events(ctx context.Context, cfg provider.DeviceConfig, out ch
 	clk := p.clock(ctx, cfg, c)
 	var body io.Reader = resp.Body
 	if Debug != nil { // -v: show headers and the first 8 KB exactly as received
-		Debug(fmt.Sprintf("alertStream connected: Content-Type=%q", resp.Header.Get("Content-Type")))
+		h := resp.Header
+		Debug(fmt.Sprintf("alertStream connected: proto=%s Content-Type=%q Content-Length=%q Transfer-Encoding=%v Connection=%q Server=%q",
+			resp.Proto, h.Get("Content-Type"), h.Get("Content-Length"), resp.TransferEncoding, h.Get("Connection"), h.Get("Server")))
 		body = io.TeeReader(resp.Body, &debugDump{left: 8192, t0: time.Now()})
 	}
 	return readAlertStream(resp.Header.Get("Content-Type"), body, clk, func(e provider.DeviceEvent) {

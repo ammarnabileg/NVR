@@ -139,8 +139,9 @@ func main() {
 			}
 		}()
 		fmt.Fprintln(os.Stderr, "listening… trigger motion / line crossing in front of a camera; stops at -timeout")
+		t0 := time.Now()
 		err := p.Events(ctx, cfg, ch)
-		fmt.Println("stream ended:", err)
+		fmt.Printf("stream ended after %s: %v\n", time.Since(t0).Round(100*time.Millisecond), err)
 	case "recdiag":
 		for _, c := range p.DiagnoseRecording(ctx, cfg, findCh()) {
 			fmt.Printf("[%s] %-14s %s\n", strings.ToUpper(string(c.Status)), c.ID, c.Detail)
