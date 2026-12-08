@@ -97,3 +97,24 @@ func TestDiskIdleIsHealthy(t *testing.T) {
 		}
 	}
 }
+
+func TestPCClockSkew(t *testing.T) {
+	mk := func(ds ...time.Duration) []DeviceRow {
+		var r []DeviceRow
+		for _, d := range ds {
+			r = append(r, DeviceRow{Health: provider.DeviceHealth{Reachable: true, ClockKnown: true, ClockDrift: d}})
+		}
+		return r
+	}
+	m := time.Minute
+	// field values 2026-12-08: all devices 2.5-5.5 min behind this PC
+	if _, ok := pcClockSkew(mk(-155*time.Second, -318*time.Second, -325*time.Second, -232*time.Second, -302*time.Second, -209*time.Second), m); !ok {
+		t.Fatal("same-direction drift on all devices must point at the PC")
+	}
+	if _, ok := pcClockSkew(mk(-5*m, 4*m, 0, 10*time.Second), m); ok {
+		t.Fatal("mixed drift is per-device")
+	}
+	if _, ok := pcClockSkew(mk(-5*m, -5*m), m); ok {
+		t.Fatal("too few devices")
+	}
+}

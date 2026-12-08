@@ -129,7 +129,7 @@ th,td{border:1px solid #ccc;padding:6px 8px;text-align:start}th{background:#f2f2
 		e(tr("مدة الحفظ المطلوبة:", "Required retention:")), r.Policy.RequiredDays, e(tr("يومًا", "days")))
 	b.WriteString(`<div class="cards" style="margin-top:16px">`)
 	for _, k := range []struct{ k, ar, en string }{{"devices", "أجهزة", "devices"}, {"cameras", "كاميرات", "cameras"}, {"critical", "حرجة", "critical"},
-		{"high", "عالية", "high"}, {"warn", "تنبيه", "warnings"}, {"retentionMinDays", "أقل أيام حفظ", "min retention days"}, {"retentionMedianDays", "وسيط أيام الحفظ", "median retention days"}} {
+		{"high", "عالية", "high"}, {"warn", "تنبيه", "warnings"}, {"retentionMinDays", "أقل أيام حفظ", "min retention days"}, {"retentionMedianDays", "وسيط أيام الحفظ", "median retention days"}, {"unchecked", "كاميرات حالتها غير معروفة (لم تُفحص)", "cameras NOT checked (state unknown)"}} {
 		fmt.Fprintf(&b, `<div class="card"><b>%d</b>%s</div>`, r.Summary[k.k], e(tr(k.ar, k.en)))
 	}
 	b.WriteString(`</div><h2>` + e(tr("المشاكل", "Findings")) + `</h2><table><tr><th>` + e(tr("الخطورة", "Severity")) + `</th><th>` + e(tr("المشكلة", "Issue")) +
@@ -166,6 +166,8 @@ var findingNames = map[string][2]string{
 	"disk.fault":            {"هارد تالف أو به مشكلة", "Disk fault"},
 	"disk.none":             {"لا يوجد هارد", "No disk"},
 	"clock.drift":           {"توقيت الجهاز منحرف", "Device clock drift"},
+	"clock.pc":              {"ساعة هذا الكمبيوتر أو كل الأجهزة بدون NTP (فرق موحّد)", "This PC clock is off, or no device uses NTP (same offset on all)"},
+	"camera.neverRecorded":  {"لا يوجد أي تسجيل لهذه القناة (غير مستخدمة أو التسجيل غير مضبوط)", "No recording at all on this channel"},
 	"firmware.old":          {"Firmware قديم", "Old firmware"},
 	"security.adminAccount": {"البرنامج يدخل بحساب admin", "App uses the admin account"},
 	"security.http":         {"الاتصال بدون تشفير (HTTP)", "Unencrypted connection (HTTP)"},

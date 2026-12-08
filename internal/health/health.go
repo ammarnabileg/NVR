@@ -8,7 +8,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"sort"
 	"strconv"
 	"strings"
@@ -100,6 +102,10 @@ func Evaluate(r *Report, dups []catalog.DupGroup, now time.Time) {
 	add := func(s Severity, code, dev, cam, camID, detail string) {
 		r.Findings = append(r.Findings, Finding{s, code, dev, cam, camID, detail})
 	}
+	pcSkew, pcSuspect := pcClockSkew(r.Devices, p.WarnClockDrift)
+	if pcSuspect {
+		add(High, "clock.pc", "", "", "", (-pcSkew).String())
+	}
 	for _, d := range r.Devices {
 		h := d.Health
 		if !h.Reachable {
@@ -119,6 +125,9 @@ func Evaluate(r *Report, dups []catalog.DupGroup, now time.Time) {
 		}
 		if h.ClockKnown {
 			abs := h.ClockDrift
+			if pcSuspect {
+				abs -= pcSkew // drift relative to the other devices, not to this PC
+			}
 			if abs < 0 {
 				abs = -abs
 			}
@@ -157,6 +166,9 @@ func Evaluate(r *Report, dups []catalog.DupGroup, now time.Time) {
 			add(High, "camera.offline", c.Device, c.Name, c.ID, "")
 		case !h.Checked:
 			add(Warn, "camera.unchecked", c.Device, c.Name, c.ID, c.Error)
+		case h.Recorded24h == 0 && h.Oldest.IsZero() && h.Err == nil:
+			// nothing at all on the disks: unused channel or recording never configured
+			add(High, "camera.neverRecorded", c.Device, c.Name, c.ID, "")
 		case h.Recorded24h == 0:
 			add(Critical, "camera.noRecording24h", c.Device, c.Name, c.ID, "")
 		}
@@ -234,6 +246,11 @@ func Evaluate(r *Report, dups []catalog.DupGroup, now time.Time) {
 		r.PerDevice = append(r.PerDevice, *roll[d.Name])
 	}
 	r.Summary["online"] = r.Summary["cameras"] - r.Summary["offline"]
+	for _, c := range r.Cameras {
+		if c.Online && !c.Health.Checked {
+			r.Summary["unchecked"]++ // state UNKNOWN: never count these as healthy
+		}
+	}
 	r.Limits = []string{"tamper", "defaultPasswords", "overwrite"}
 }
 
@@ -319,7 +336,7 @@ func Run(ctx context.Context, cat *catalog.Service, pol Policy, prog Progress) (
 			var cw sync.WaitGroup
 			for i, c := range list {
 				i, c := i, c
-				rows[i] = CameraRow{ID: c.ID, Name: c.Label(), Device: d.Name, Channel: c.ChannelKey}
+				rows[i] = CameraRow{ID: c.ID, Name: c.Label() + " [" + c.ChannelKey + "]", Device: d.Name, Channel: c.ChannelKey}
 				on, known := online[c.ChannelKey]
 				rows[i].Online = row.Health.Reachable && (!known || on)
 				if !rows[i].Online {
@@ -331,9 +348,15 @@ func Run(ctx context.Context, cat *catalog.Service, pol Policy, prog Progress) (
 					defer cw.Done()
 					sem <- struct{}{}
 					defer func() { <-sem }()
-					one, cancel := context.WithTimeout(ctx, 90*time.Second)
-					h := hr.CameraHealth(one, cfg, c.Channel(), start)
-					cancel()
+					var h provider.CameraHealth
+					for attempt := 0; attempt < 2 && ctx.Err() == nil; attempt++ {
+						one, cancel := context.WithTimeout(ctx, 2*time.Minute)
+						h = hr.CameraHealth(one, cfg, c.Channel(), start)
+						cancel()
+						if h.Err == nil || !retryable(h.Err) {
+							break
+						}
+					}
 					rows[i].Health = h
 					if h.Err != nil {
 						rows[i].Error = h.Err.Error()
@@ -455,4 +478,41 @@ func diskHealthy(st string) bool {
 		return true
 	}
 	return false
+}
+
+// retryable: slow NVR (deadline), dropped or truncated answer. Not auth /
+// permission errors: retrying those only feeds the NVR's lockout counter.
+func retryable(err error) bool {
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) {
+		return true
+	}
+	m := err.Error()
+	return strings.Contains(m, "deadline exceeded") || strings.Contains(m, "unexpected EOF") || strings.Contains(m, "connection reset")
+}
+
+// pcClockSkew: if at least 3 devices report drifts of the same sign that agree
+// within a minute, the likely culprit is this PC's clock, not every NVR.
+// Returns the common drift (device minus PC).
+func pcClockSkew(devs []DeviceRow, warn time.Duration) (time.Duration, bool) {
+	var ds []time.Duration
+	for _, d := range devs {
+		if d.Health.Reachable && d.Health.ClockKnown {
+			ds = append(ds, d.Health.ClockDrift)
+		}
+	}
+	if len(ds) < 3 {
+		return 0, false
+	}
+	sort.Slice(ds, func(i, j int) bool { return ds[i] < ds[j] })
+	med := ds[len(ds)/2]
+	if med > -warn && med < warn {
+		return 0, false
+	}
+	agree := 0
+	for _, d := range ds {
+		if (d < 0) == (med < 0) && (d-med) < 3*time.Minute && (med-d) < 3*time.Minute {
+			agree++
+		}
+	}
+	return med, agree*4 >= len(ds)*3 // 75% agree
 }

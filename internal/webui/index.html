@@ -415,7 +415,7 @@ const I18N = {
     'health.c.devices': 'أجهزة', 'health.c.cameras': 'كاميرات', 'health.c.minDays': 'أقل أيام حفظ', 'health.c.medDays': 'وسيط أيام الحفظ',
     'health.sev.critical': 'حرجة', 'health.sev.high': 'عالية', 'health.sev.warn': 'تنبيه', 'health.sev.info': 'معلومة',
     'health.col.sev': 'الخطورة', 'health.col.issue': 'المشكلة', 'health.col.where': 'الجهاز / الكاميرا', 'health.col.device': 'الجهاز', 'health.col.days': 'أيام محفوظة', 'health.col.rec24': 'مسجّل آخر 24س',
-    'find.device.unreachable': 'الجهاز لا يستجيب', 'find.disk.fault': 'هارد تالف أو به مشكلة', 'find.disk.none': 'لا يوجد هارد', 'find.clock.drift': 'توقيت الجهاز منحرف',
+    'find.device.unreachable': 'الجهاز لا يستجيب', 'find.disk.fault': 'هارد تالف أو به مشكلة', 'find.disk.none': 'لا يوجد هارد', 'find.clock.drift': 'توقيت الجهاز منحرف', 'health.c.unchecked': 'كاميرات لم تُفحص (حالتها غير معروفة)', 'find.clock.pc': 'ساعة هذا الكمبيوتر أو كل الأجهزة بدون NTP (فرق موحّد)', 'find.camera.neverRecorded': 'لا يوجد أي تسجيل لهذه القناة (غير مستخدمة أو التسجيل غير مضبوط)',
     'find.firmware.old': 'Firmware قديم (أكثر من سنتين)', 'find.security.adminAccount': 'البرنامج يدخل الجهاز بحساب admin', 'find.security.http': 'الاتصال بالجهاز بدون تشفير (HTTP)',
     'find.camera.offline': 'الكاميرا مفصولة', 'find.camera.unchecked': 'تعذّر فحص الكاميرا', 'find.camera.noRecording24h': 'لم تسجّل شيئًا آخر 24 ساعة',
     'find.retention.short': 'أيام الحفظ أقل من المطلوب', 'find.camera.duplicate': 'كاميرا مكررة (MAC/رقم تسلسلي)', 'find.camera.duplicateIP': 'نفس IP على أكثر من جهاز',
@@ -527,7 +527,7 @@ const I18N = {
     'health.c.devices': 'devices', 'health.c.cameras': 'cameras', 'health.c.minDays': 'min retention days', 'health.c.medDays': 'median retention days',
     'health.sev.critical': 'Critical', 'health.sev.high': 'High', 'health.sev.warn': 'Warning', 'health.sev.info': 'Info',
     'health.col.sev': 'Severity', 'health.col.issue': 'Issue', 'health.col.where': 'Device / camera', 'health.col.device': 'Device', 'health.col.days': 'Days kept', 'health.col.rec24': 'Recorded last 24h',
-    'find.device.unreachable': 'Device unreachable', 'find.disk.fault': 'Disk fault', 'find.disk.none': 'No disk', 'find.clock.drift': 'Device clock drift',
+    'find.device.unreachable': 'Device unreachable', 'find.disk.fault': 'Disk fault', 'find.disk.none': 'No disk', 'find.clock.drift': 'Device clock drift', 'health.c.unchecked': 'Cameras not checked (state unknown)', 'find.clock.pc': 'This PC clock is off, or no device uses NTP (same offset on all)', 'find.camera.neverRecorded': 'No recording at all on this channel (unused, or recording not configured)',
     'find.firmware.old': 'Old firmware (over 2 years)', 'find.security.adminAccount': 'App signs in to the device as admin', 'find.security.http': 'Unencrypted device connection (HTTP)',
     'find.camera.offline': 'Camera offline', 'find.camera.unchecked': 'Camera could not be checked', 'find.camera.noRecording24h': 'Nothing recorded in 24h',
     'find.retention.short': 'Retention below requirement', 'find.camera.duplicate': 'Duplicate camera (MAC/serial)', 'find.camera.duplicateIP': 'Same IP on several devices',
@@ -1259,7 +1259,7 @@ function healthRender() {
   cards.append(card(s.devices, t('health.c.devices')), card(s.cameras, t('health.c.cameras')),
     card(s.critical, t('health.sev.critical'), s.critical ? 'bad' : 'ok'), card(s.high, t('health.sev.high'), s.high ? 'warn' : 'ok'),
     card(s.warn, t('health.sev.warn')), card(s.retentionMinDays, t('health.c.minDays'), (s.retentionMinDays || 0) < r.policy.RequiredDays ? 'warn' : 'ok'),
-    card(s.retentionMedianDays, t('health.c.medDays')));
+    card(s.retentionMedianDays, t('health.c.medDays')), card(s.unchecked, t('health.c.unchecked'), s.unchecked ? 'warn' : 'ok'));
   $('#hMeta').textContent = t('health.meta', new Date(r.generatedAt).toLocaleString(LANG === 'ar' ? 'ar-KW' : 'en-GB'), r.took, r.policy.RequiredDays);
   // severity filter chips
   const chips = $('#hChips'); chips.textContent = '';
