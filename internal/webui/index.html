@@ -207,6 +207,10 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
     <div class="row">
       <input type="search" id="dq" data-ph="dev.searchPh" style="width:280px">
       <span class="grow"></span>
+      <button id="bSchedRead" data-i="sch.read"></button>
+      <button id="bSchedCmr" data-i="sch.toCmr"></button>
+      <button id="bSchedMotion" data-i="sch.toMotion"></button>
+      <button id="bSchedRestore" data-i="sch.restore"></button>
       <button id="bRecCheck" data-i="dev.recCheck"></button>
       <button id="bRecDiag" class="primary" data-i="dev.recDiag"></button>
       <button id="bRecStart" data-i="dev.recStart"></button>
@@ -214,7 +218,7 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
       <button id="bRename" data-i="dev.rename"></button>
       <button id="bGroupSel" data-i="dev.group"></button>
     </div>
-    <div class="scroll grow"><table><thead><tr><th style="width:30px"></th><th data-i="col.camera"></th><th data-i="col.nvrName"></th><th data-i="col.channel"></th><th data-i="col.ip"></th><th data-i="col.status"></th><th data-i="col.rec"></th></tr></thead><tbody id="dcams"></tbody></table></div>
+    <div class="scroll grow"><table><thead><tr><th style="width:30px"></th><th data-i="col.camera"></th><th data-i="col.nvrName"></th><th data-i="col.channel"></th><th data-i="col.ip"></th><th data-i="col.status"></th><th data-i="col.rec"></th><th data-i="col.mode"></th></tr></thead><tbody id="dcams"></tbody></table></div>
   </main>
 </section>
 
@@ -321,6 +325,14 @@ const I18N = {
     'dev.fOffset': 'فرق التوقيت اليدوي (دقائق، 180 = الكويت)', 'dev.fAuto': 'اكتشاف فرق التوقيت من الجهاز', 'dev.fUtc': 'الجهاز يرسل UTC فعليًا',
     'dev.saved': 'تم الحفظ. الخطوة التالية: اختبار الاتصال ثم جلب القنوات',
     'cam.ok': 'متاحة', 'cam.off': 'غير متصلة', 'cam.gone': 'غير متاحة (اختفت من الجهاز)', 'tree.empty': 'لا توجد كاميرات. أضف جهازًا من شاشة الأجهزة.',
+    'col.mode': 'نوع التسجيل', 'mode.continuous': 'مستمر', 'mode.event': 'حركة / أحداث', 'mode.mixed': 'مختلط', 'mode.off': 'الجدول معطّل', 'mode.none': 'لا يوجد جدول',
+    'sch.read': 'قراءة نوع التسجيل', 'sch.toCmr': 'تحويل إلى تسجيل مستمر', 'sch.toMotion': 'تحويل إلى تسجيل بالحركة', 'sch.restore': 'استرجاع الجدول السابق',
+    'sch.confirm': 'تغيير نوع التسجيل لـ {0} كاميرا إلى: {1}', 'sch.hasBackup': 'يوجد نسخة من الجدول السابق',
+    'sch.noteCmr': 'التسجيل المستمر يملأ الهارد أسرع، فتقل أيام الحفظ لكل الكاميرات على الجهاز. راجع «صحة النظام» بعد يومين.',
+    'sch.noteMotion': 'تحذير: التسجيل بالحركة لا يسجّل شيئًا إن لم يكن كشف الحركة مضبوطًا ومفعّلًا للكاميرا على الـNVR. تأكد بـ«تشخيص التسجيل» بعد التغيير.',
+    'sch.noteSafe': 'تُحفظ نسخة من الجدول الحالي قبل التغيير، وتُغيَّر أنواع التسجيل فقط دون أوقات الجدول، ويُتحقق من التطبيق بقراءته ثانية. يتطلب حساب الجهاز صلاحية إعدادات.',
+    'sch.done': 'تم التغيير لـ {0} كاميرا', 'sch.partial': 'نجح {0} من {1}', 'sch.restored': 'استُرجع الجدول السابق',
+    'sch.restoreNote': 'سيُعاد آخر جدول محفوظ لهذه الكاميرا قبل آخر تغيير من البرنامج، كما كان تمامًا.',
     'col.nvrName': 'الاسم على الجهاز', 'col.ip': 'IP الكاميرا', 'col.rec': 'التسجيل',
     'rec.recording': '● يسجّل الآن', 'rec.idle': 'آخر تسجيل {0}', 'rec.none': 'لا تسجيل آخر 30 دقيقة', 'rec.unknown': 'غير معروف', 'rec.checking': 'جارٍ الفحص…',
     'dev.recDiag': 'تشخيص التسجيل للكاميرا',
@@ -398,6 +410,14 @@ const I18N = {
     'dev.fOffset': 'Manual clock offset (minutes, 180 = Kuwait)', 'dev.fAuto': 'Detect clock offset from device', 'dev.fUtc': 'Device sends real UTC',
     'dev.saved': 'Saved. Next: test connection, then fetch channels',
     'cam.ok': 'available', 'cam.off': 'offline', 'cam.gone': 'unavailable (gone from device)', 'tree.empty': 'No cameras. Add a device in Devices.',
+    'col.mode': 'Recording type', 'mode.continuous': 'Continuous', 'mode.event': 'Motion / events', 'mode.mixed': 'Mixed', 'mode.off': 'Schedule disabled', 'mode.none': 'No schedule',
+    'sch.read': 'Read recording type', 'sch.toCmr': 'Switch to continuous', 'sch.toMotion': 'Switch to motion', 'sch.restore': 'Restore previous schedule',
+    'sch.confirm': 'Change the recording type of {0} camera(s) to: {1}', 'sch.hasBackup': 'previous schedule saved',
+    'sch.noteCmr': 'Continuous recording fills the disks faster, so every camera on that NVR keeps fewer days. Check System health after two days.',
+    'sch.noteMotion': 'Warning: motion recording records nothing unless motion detection is configured and enabled for the camera on the NVR. Verify with “Diagnose recording” afterwards.',
+    'sch.noteSafe': 'The current schedule is saved first, only recording types change (not the time blocks), and the result is read back to verify. Needs a device account with configuration rights.',
+    'sch.done': 'Changed {0} camera(s)', 'sch.partial': '{0} of {1} succeeded', 'sch.restored': 'Previous schedule restored',
+    'sch.restoreNote': 'The last schedule saved for this camera before the app changed it is written back exactly as it was.',
     'col.nvrName': 'Name on NVR', 'col.ip': 'Camera IP', 'col.rec': 'Recording',
     'rec.recording': '● Recording now', 'rec.idle': 'Last recorded {0}', 'rec.none': 'Nothing in last 30 min', 'rec.unknown': 'Unknown', 'rec.checking': 'Checking…',
     'dev.recDiag': 'Diagnose camera recording',
@@ -829,7 +849,42 @@ $('#bGo').onclick = () => { const v = $('#pgo').value; if (!v || !pb.open) retur
 function pbLeave() { if (!pb.open) return; pb.open = false; pb.base = {t: 0, at: 0}; pb.lane = -1; clearInterval(pb.timer); api('pb.leave').catch(() => {}); pb.state = null; $('#pgrid').textContent = ''; drawTL(); }
 
 // ---------- DEVICES ----------
-const dv = {list: [], sel: null, cams: [], q: '', cur: null, rec: {}};
+const dv = {list: [], sel: null, cams: [], q: '', cur: null, rec: {}, sched: {}};
+function paintMode(td, m) {
+  if (!m) { td.textContent = ''; return; }
+  if (m === 'loading') { td.textContent = t('rec.checking'); td.style.color = 'var(--dim)'; return; }
+  if (m.err) { td.textContent = t('rec.unknown'); td.title = m.err; td.style.color = 'var(--dim)'; return; }
+  td.textContent = t('mode.' + m.mode) + (m.backup ? ' ↺' : '');
+  td.title = (m.modes || []).join(', ') + (m.backup ? ' · ' + t('sch.hasBackup') : '');
+  td.style.color = m.mode === 'continuous' ? 'var(--ok)' : m.mode === 'event' || m.mode === 'mixed' ? 'var(--warn)' : 'var(--bad)';
+}
+const paintModes = () => document.querySelectorAll('#dcams [data-mode]').forEach(td => paintMode(td, dv.sched[td.dataset.mode]));
+async function schedRead() {
+  if (!dv.sel) return; dv.cams.forEach(c => dv.sched[c.ID] = 'loading'); paintModes();
+  try { Object.assign(dv.sched, await api('sched.list', {ID: dv.sel.id})); } catch (e) { fail(e); dv.cams.forEach(c => delete dv.sched[c.ID]); }
+  paintModes();
+}
+function targetCams() { const ids = [...document.querySelectorAll('#dcams input:checked')].map(x => x.dataset.id); return ids.length ? ids : dv.cur ? [dv.cur.ID] : []; }
+async function schedSet(mode) {
+  const ids = targetCams(); if (!ids.length) return toast(t('dev.checkCams'), true);
+  const body = col(); body.append(el('div', null, t('sch.confirm', ids.length, t(mode === 'CMR' ? 'mode.continuous' : 'mode.event'))), el('div', 'sec', t(mode === 'CMR' ? 'sch.noteCmr' : 'sch.noteMotion')), el('div', 'sec', t('sch.noteSafe')));
+  const ok = await modal(t(mode === 'CMR' ? 'sch.toCmr' : 'sch.toMotion'), body, [[t('ok'), true, true], [t('cancel'), false]]);
+  if (!ok) return;
+  ids.forEach(id => dv.sched[id] = 'loading'); paintModes();
+  let res; try { res = await api('sched.set', {Ids: ids, Mode: mode}); } catch (e) { fail(e); res = {}; }
+  const bad = Object.entries(res).filter(([, v]) => v);
+  if (bad.length) toast(t('sch.partial', ids.length - bad.length, ids.length) + ' — ' + bad[0][1], true); else toast(t('sch.done', ids.length));
+  schedRead();
+}
+$('#bSchedRead').onclick = schedRead;
+$('#bSchedCmr').onclick = () => schedSet('CMR');
+$('#bSchedMotion').onclick = () => schedSet('MOTION');
+$('#bSchedRestore').onclick = async () => {
+  if (!dv.cur) return toast(t('dev.pickCam'), true);
+  const ok = await modal(t('sch.restore') + ' — ' + dv.cur.Label, el('div', 'sec', t('sch.restoreNote')), [[t('sch.restore'), true, true], [t('cancel'), false]]);
+  if (!ok) return;
+  try { await api('sched.restore', {ID: dv.cur.ID}); toast(t('sch.restored')); schedRead(); } catch (e) { fail(e); }
+};
 function paintRec(td, r) {
   if (!r) { td.textContent = ''; return; }
   if (r === 'checking') { td.textContent = t('rec.checking'); td.style.color = 'var(--dim)'; return; }
@@ -880,7 +935,7 @@ async function devLoad() {
     const it = el('div', 'it'); const l = el('div'); l.append(el('div', null, d.name), el('small', null, d.host + (d.model ? ' · ' + d.model : '')));
     it.append(l, el('span', 'dot ' + (d.lastError ? 'bad' : d.lastSync ? 'ok' : '')));
     if (dv.sel && dv.sel.id === d.id) it.style.background = 'var(--accentBg)';
-    it.onclick = () => { if (!dv.sel || dv.sel.id !== d.id) dv.rec = {}; dv.sel = d; devLoad(); };
+    it.onclick = () => { if (!dv.sel || dv.sel.id !== d.id) { dv.rec = {}; dv.sched = {}; } dv.sel = d; devLoad(); };
     box.appendChild(it);
   }
   devHead(); devCams();
@@ -909,7 +964,8 @@ async function devCams() {
     const td0 = el('td'); td0.appendChild(cb);
     const ip = el('td'); ip.style.direction = 'ltr'; ip.textContent = c.IP ? c.IP + (c.Port ? ':' + c.Port : '') : '—'; ip.title = [c.Protocol, c.Model].filter(Boolean).join(' · ');
     const rec = el('td'); rec.dataset.rec = c.ID; paintRec(rec, dv.rec[c.ID]);
-    tr.append(td0, el('td', null, c.Label), el('td', 'sec', c.DevName || ''), el('td', null, c.Channel), ip, el('td', null, !c.Available ? t('cam.gone') : c.Online ? t('cam.ok') : t('cam.off')), rec);
+    const md = el('td'); md.dataset.mode = c.ID; paintMode(md, dv.sched[c.ID]);
+    tr.append(td0, el('td', null, c.Label), el('td', 'sec', c.DevName || ''), el('td', null, c.Channel), ip, el('td', null, !c.Available ? t('cam.gone') : c.Online ? t('cam.ok') : t('cam.off')), rec, md);
     tr.onclick = () => { tb.querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); tr.classList.add('sel'); dv.cur = c; };
     tb.appendChild(tr);
   }

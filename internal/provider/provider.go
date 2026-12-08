@@ -231,6 +231,33 @@ type HealthReporter interface {
 	CameraHealth(ctx context.Context, cfg DeviceConfig, ch Channel, now time.Time) CameraHealth
 }
 
+// ---- recording schedule ----
+
+type RecMode string
+
+const (
+	ModeContinuous RecMode = "continuous"
+	ModeEvent      RecMode = "event" // motion / alarm / smart events only
+	ModeMixed      RecMode = "mixed" // continuous in some hours, events in others
+	ModeOff        RecMode = "off"   // schedule disabled
+	ModeNone       RecMode = "none"  // no schedule configured
+)
+
+type Schedule struct {
+	Mode    RecMode  `json:"mode"`
+	Modes   []string `json:"modes"` // device's own words, e.g. CMR, MOTION
+	Enabled *bool    `json:"enabled"`
+	Blocks  int      `json:"blocks"`
+	Raw     string   `json:"-"`
+}
+
+// ScheduleManager reads and changes a channel's recording schedule on the NVR.
+type ScheduleManager interface {
+	RecordingSchedule(ctx context.Context, cfg DeviceConfig, ch Channel) (Schedule, error)
+	SetRecordingMode(ctx context.Context, cfg DeviceConfig, ch Channel, mode string) (original string, err error)
+	RestoreSchedule(ctx context.Context, cfg DeviceConfig, ch Channel, raw string) error
+}
+
 // Provider is the full connector.
 type Provider interface {
 	Vendor() string

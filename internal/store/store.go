@@ -84,6 +84,15 @@ var migrations = []string{
 		body TEXT NOT NULL
 	);
 	CREATE TABLE settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);`,
+	// v5: original recording schedules saved before the app changes them
+	`CREATE TABLE schedule_backups (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		ts TEXT NOT NULL,
+		camera_id TEXT NOT NULL,
+		username TEXT NOT NULL,
+		raw TEXT NOT NULL
+	);
+	CREATE INDEX schedule_backups_cam ON schedule_backups(camera_id, id);`,
 }
 
 // Open opens (or creates) the database at path; use ":memory:" in tests.

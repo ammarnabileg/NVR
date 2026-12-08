@@ -187,3 +187,16 @@ func TestDuplicatesAcrossNVRs(t *testing.T) {
 		t.Fatalf("%+v", gs)
 	}
 }
+
+func TestScheduleBackup(t *testing.T) {
+	s := newSvc(t)
+	s.SaveScheduleBackup("cam1", "admin", "<old/>")
+	s.SaveScheduleBackup("cam1", "admin", "<older-than-new/>")
+	raw, ts, err := s.ScheduleBackup("cam1")
+	if err != nil || raw != "<older-than-new/>" || ts == "" {
+		t.Fatal(raw, ts, err)
+	}
+	if _, _, err := s.ScheduleBackup("nope"); err == nil {
+		t.Fatal("expected no rows")
+	}
+}

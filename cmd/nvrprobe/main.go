@@ -120,6 +120,17 @@ func main() {
 		ch := p.CameraHealth(ctx, cfg, findCh(), time.Now())
 		fmt.Printf("camera %s: checked=%v recorded24h=%s lastEnd=%s oldest=%s retentionDays=%.1f err=%v\n", *chKey, ch.Checked, ch.Recorded24h.Round(time.Minute),
 			ch.LastEnd.Local().Format("2006-01-02 15:04"), ch.Oldest.Local().Format("2006-01-02 15:04"), time.Since(ch.Oldest).Hours()/24, ch.Err)
+	case "sched": // read-only: recording schedule of one channel
+		sc, err := p.RecordingSchedule(ctx, cfg, findCh())
+		check(err)
+		en := "?"
+		if sc.Enabled != nil {
+			en = fmt.Sprint(*sc.Enabled)
+		}
+		fmt.Printf("mode=%s deviceModes=%v enabled=%s blocks=%d\n", sc.Mode, sc.Modes, en, sc.Blocks)
+		if *verbose {
+			fmt.Println(sc.Raw)
+		}
 	case "recdiag":
 		for _, c := range p.DiagnoseRecording(ctx, cfg, findCh()) {
 			fmt.Printf("[%s] %-14s %s\n", strings.ToUpper(string(c.Status)), c.ID, c.Detail)

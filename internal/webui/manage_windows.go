@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ammarnabileg/nvr/internal/live"
 	"github.com/ammarnabileg/nvr/internal/provider"
 )
 
@@ -215,4 +216,115 @@ func (a *App) mediaReport() string {
 	}
 	b.WriteString("\n")
 	return b.String()
+}
+
+func (a *App) scheduleTarget(cameraID string) (provider.ScheduleManager, live.Target, error) {
+	tg, err := a.Resolve(cameraID)
+	if err != nil {
+		return nil, tg, err
+	}
+	sm, ok := tg.Provider.(provider.ScheduleManager)
+	if !ok {
+		return nil, tg, provider.Errorf(provider.KindNotSupported, errNoManage, "recording schedule")
+	}
+	return sm, tg, nil
+}
+
+// schedules reads the recording mode of every camera of one device.
+func (a *App) schedules(deviceID string) (map[string]any, error) {
+	cams, err := a.Cat.Search("", 0)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	out := map[string]any{}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 2)
+	for _, c := range cams {
+		if c.DeviceID != deviceID || !c.Available {
+			continue
+		}
+		c := c
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			m := map[string]any{}
+			if sm, tg, err := a.scheduleTarget(c.ID); err != nil {
+				m["err"] = describe(err)
+			} else {
+				one, cancel1 := context.WithTimeout(ctx, 30*time.Second)
+				s, err := sm.RecordingSchedule(one, tg.Config, tg.Channel)
+				cancel1()
+				if err != nil {
+					m["err"] = describe(err)
+				} else {
+					m["mode"], m["modes"] = s.Mode, s.Modes
+				}
+			}
+			if _, ts, err := a.Cat.ScheduleBackup(c.ID); err == nil {
+				m["backup"] = ts
+			}
+			mu.Lock()
+			out[c.ID] = m
+			mu.Unlock()
+		}()
+	}
+	wg.Wait()
+	return out, nil
+}
+
+// setModes changes the recording mode of several cameras, one at a time,
+// saving each original schedule first. Per-camera results are returned.
+func (a *App) setModes(user string, ids []string, mode string) map[string]string {
+	res := map[string]string{}
+	for _, id := range ids {
+		sm, tg, err := a.scheduleTarget(id)
+		if err == nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+			var orig string
+			orig, err = sm.SetRecordingMode(ctx, tg.Config, tg.Channel, mode)
+			cancel()
+			if orig != "" {
+				_ = a.Cat.SaveScheduleBackup(id, user, orig)
+			}
+		}
+		c, _ := a.Cat.Camera(id)
+		if err != nil {
+			res[id] = describe(err)
+			logf("setMode %s %s/%s -> %s: %v", user, c.DeviceName, c.ChannelKey, mode, err)
+		} else {
+			res[id] = ""
+		}
+		detail := fmt.Sprintf("%s/%s %s -> %s", c.DeviceName, c.ChannelKey, c.Label(), mode)
+		if err != nil {
+			detail += " FAILED: " + err.Error()
+		}
+		_ = a.Auth.Audit(user, "nvr.recordingMode", detail)
+	}
+	return res
+}
+
+func (a *App) restoreSchedule(user, id string) error {
+	raw, ts, err := a.Cat.ScheduleBackup(id)
+	if err != nil {
+		return provider.Errorf(provider.KindNotSupported, err, "no saved schedule for this camera")
+	}
+	sm, tg, err := a.scheduleTarget(id)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	err = sm.RestoreSchedule(ctx, tg.Config, tg.Channel, raw)
+	c, _ := a.Cat.Camera(id)
+	detail := fmt.Sprintf("%s/%s %s restored backup of %s", c.DeviceName, c.ChannelKey, c.Label(), ts)
+	if err != nil {
+		detail += " FAILED: " + err.Error()
+	}
+	_ = a.Auth.Audit(user, "nvr.scheduleRestore", detail)
+	return err
 }

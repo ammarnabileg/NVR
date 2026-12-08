@@ -113,6 +113,25 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 		_ = a.Auth.Audit(u.Username, "password.changed", "self")
 		return nil, nil
 	}
+	switch method { // recording schedules: admin (devices permission), audited per camera
+	case "sched.list", "sched.set", "sched.restore":
+		if !u.Role.Can(auth.PermDevices) {
+			return nil, errForbidden
+		}
+		var in struct {
+			ID, Mode string
+			Ids      []string
+		}
+		_ = json.Unmarshal(raw, &in)
+		switch method {
+		case "sched.list":
+			return a.schedules(in.ID)
+		case "sched.set":
+			return a.setModes(u.Username, in.Ids, in.Mode), nil
+		default:
+			return nil, a.restoreSchedule(u.Username, in.ID)
+		}
+	}
 	if method == "health.run" {
 		if !u.Role.Can(auth.PermDiag) {
 			return nil, errForbidden

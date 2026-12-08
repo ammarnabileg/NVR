@@ -488,3 +488,16 @@ func (s *Service) Duplicates() ([]DupGroup, error) {
 	}
 	return out, nil
 }
+
+// SaveScheduleBackup keeps the device's schedule XML from before a change.
+func (s *Service) SaveScheduleBackup(cameraID, user, raw string) error {
+	_, err := s.db.Exec(`INSERT INTO schedule_backups(ts,camera_id,username,raw) VALUES(?,?,?,?)`,
+		time.Now().UTC().Format(time.RFC3339), cameraID, user, raw)
+	return err
+}
+
+// ScheduleBackup returns the most recent saved schedule of a camera.
+func (s *Service) ScheduleBackup(cameraID string) (raw, ts string, err error) {
+	err = s.db.QueryRow(`SELECT raw, ts FROM schedule_backups WHERE camera_id=? ORDER BY id DESC LIMIT 1`, cameraID).Scan(&raw, &ts)
+	return
+}
