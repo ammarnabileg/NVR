@@ -58,6 +58,9 @@ func (p *Provider) Events(ctx context.Context, cfg provider.DeviceConfig, out ch
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		if Debug != nil { // realm/qop/algorithm and the device's lock status: no secrets
+			Debug(fmt.Sprintf("alertStream HTTP %d\nWWW-Authenticate: %q\n%s", resp.StatusCode, resp.Header.Values("WWW-Authenticate"), b))
+		}
 		return classify(resp.StatusCode, b, "GET alertStream")
 	}
 	clk := p.clock(ctx, cfg, c)
