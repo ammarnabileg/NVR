@@ -27,6 +27,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/icholy/digest"
@@ -37,7 +38,8 @@ import (
 type client struct {
 	base string
 	http *http.Client
-	seen string // fingerprint observed in the last TLS handshake
+	seen string        // fingerprint observed in the last TLS handshake
+	sem  chan struct{} // caps concurrent requests to this device
 }
 
 // errPinMismatch is returned when the device presents a different
@@ -48,7 +50,39 @@ func (e *errPinMismatch) Error() string {
 	return fmt.Sprintf("device certificate changed: got sha256 %s, pinned %s", e.got, e.want)
 }
 
+// One client per device+credentials, shared by every call. Field incident
+// (DS-9664NI-I16 V4.61.000): a fresh client per call meant a fresh digest
+// handshake (an HTTP 401 first) for every request; scanning 60 cameras sent
+// hundreds of 401s and the NVR started closing every connection (EOF) —
+// the behaviour of its illegal-login protection. Sharing the client reuses
+// the digest challenge and keep-alive connections, and a per-device
+// semaphore caps concurrent ISAPI requests.
+var (
+	clientsMu sync.Mutex
+	clients   = map[string]*client{}
+)
+
+// MaxISAPIPerDevice limits simultaneous ISAPI requests to one NVR.
+const MaxISAPIPerDevice = 2
+
+func clientKey(cfg provider.DeviceConfig) string {
+	h := sha256.Sum256([]byte(cfg.Password))
+	return fmt.Sprintf("%s|%d|%v|%s|%x|%s", cfg.Host, cfg.HTTPPort, cfg.HTTPS, cfg.Username, h[:8], strings.ToLower(cfg.TLSPin))
+}
+
 func newClient(cfg provider.DeviceConfig) *client {
+	k := clientKey(cfg)
+	clientsMu.Lock()
+	defer clientsMu.Unlock()
+	if c := clients[k]; c != nil {
+		return c
+	}
+	c := buildClient(cfg)
+	clients[k] = c
+	return c
+}
+
+func buildClient(cfg provider.DeviceConfig) *client {
 	scheme, port := "http", cfg.HTTPPort
 	if cfg.HTTPS {
 		scheme = "https"
@@ -60,7 +94,7 @@ func newClient(cfg provider.DeviceConfig) *client {
 			port = 80
 		}
 	}
-	c := &client{}
+	c := &client{sem: make(chan struct{}, MaxISAPIPerDevice)}
 	pin := strings.ToLower(cfg.TLSPin)
 	base := &http.Transport{
 		DialContext:         (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
@@ -109,18 +143,37 @@ func (c *client) raw(ctx context.Context, method, path string, body []byte) ([]b
 type rawBody struct{ b []byte }
 
 func (c *client) do(ctx context.Context, method, path string, body []byte, out any) error {
-	var r io.Reader
-	if body != nil {
-		r = bytes.NewReader(body)
+	select {
+	case c.sem <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base+path, r)
-	if err != nil {
-		return err
+	defer func() { <-c.sem }()
+	var resp *http.Response
+	var err error
+	for attempt := 0; attempt < 2; attempt++ {
+		var r io.Reader
+		if body != nil {
+			r = bytes.NewReader(body)
+		}
+		req, rerr := http.NewRequestWithContext(ctx, method, c.base+path, r)
+		if rerr != nil {
+			return rerr
+		}
+		if body != nil {
+			req.Header.Set("Content-Type", "application/xml")
+		}
+		resp, err = c.http.Do(req)
+		// a keep-alive connection closed by the NVR shows up as EOF: retry
+		// once on a new connection after a short pause
+		if err == nil || ctx.Err() != nil || !(errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || strings.Contains(err.Error(), "EOF")) {
+			break
+		}
+		select {
+		case <-time.After(time.Second):
+		case <-ctx.Done():
+		}
 	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/xml")
-	}
-	resp, err := c.http.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
