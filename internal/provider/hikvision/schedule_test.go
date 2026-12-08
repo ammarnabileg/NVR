@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -94,5 +95,28 @@ func TestClassifyMixed(t *testing.T) {
 	x = strings.Replace(x, "<enableSchedule>false", "<enableSchedule>true", 1)
 	if m := parseSchedule([]byte(x)).Mode; m != provider.ModeMixed {
 		t.Fatal(m)
+	}
+}
+
+// Real answer of a field device (DS-9664NI-I16, firmware V4.61.025, ch 9).
+func TestScheduleFieldFixture(t *testing.T) {
+	raw, err := os.ReadFile("testdata/track_DS-9664NI-I16_V4.61.025.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := parseSchedule(raw)
+	if s.Mode != provider.ModeContinuous || s.Blocks != 1 || len(s.Modes) != 1 || s.Enabled == nil || !*s.Enabled {
+		t.Fatalf("%+v", s)
+	}
+	cfg, cur := schedNVR(t, string(raw), false)
+	ch := provider.Channel{Key: "ip:9", Refs: map[string]string{RefTrack: "101"}}
+	orig, err := New().SetRecordingMode(context.Background(), cfg, ch, "MOTION")
+	if err != nil || orig != string(raw) {
+		t.Fatal(err)
+	}
+	// exactly seven mode values change; everything else (holiday block,
+	// pre/post record, DefaultRecordingMode, namespace) is byte-identical
+	if strings.Count(*cur, "<ActionRecordingMode>MOTION<") != 7 || strings.Replace(*cur, "<ActionRecordingMode>MOTION<", "<ActionRecordingMode>CMR<", -1) != string(raw) {
+		t.Fatal("unexpected changes in written schedule")
 	}
 }

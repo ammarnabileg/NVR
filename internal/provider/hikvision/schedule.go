@@ -10,8 +10,8 @@ import (
 )
 
 // Recording schedule of a channel's track (/ISAPI/ContentMgmt/record/tracks/<id>).
-// Written from the ISAPI documentation; verified only against test fixtures
-// until a field device confirms the layout. Writes are minimal edits of the
+// Layout confirmed on a field device (DS-9664NI-I16, V4.61.025): see
+// testdata/track_*.xml. The writing path is still to be field-tested. Writes are minimal edits of the
 // device's own XML (every other byte is sent back unchanged), always read
 // back to verify, and the caller keeps the original for one-click restore.
 
@@ -27,7 +27,15 @@ func trackPath(ch provider.Channel) (string, error) {
 }
 
 func parseSchedule(raw []byte) provider.Schedule {
-	s := provider.Schedule{Blocks: len(blocks(raw, "ScheduleBlock")), Raw: string(raw)}
+	// Count only blocks that hold actions: the field device also carries an
+	// empty <HolidaySchedule><ScheduleBlock> (DS-9664NI-I16, V4.61.025).
+	n := 0
+	for _, b := range blocks(raw, "ScheduleBlock") {
+		if strings.Contains(b, "<ScheduleAction>") {
+			n++
+		}
+	}
+	s := provider.Schedule{Blocks: n, Raw: string(raw)}
 	if e := strings.ToLower(tag(raw, "enableSchedule")); e != "" {
 		v := e == "true"
 		s.Enabled = &v
@@ -90,7 +98,7 @@ func (p *Provider) SetRecordingMode(ctx context.Context, cfg provider.DeviceConf
 	if err != nil {
 		return "", err
 	}
-	if len(blocks(orig, "ScheduleBlock")) == 0 || !modeRe.Match(orig) {
+	if parseSchedule(orig).Blocks == 0 || !modeRe.Match(orig) {
 		return "", provider.Errorf(provider.KindNotSupported, nil, "no recording schedule on the device: create one in the NVR interface first")
 	}
 	body := modeRe.ReplaceAll(orig, []byte("${1}"+mode+"${3}"))
