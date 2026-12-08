@@ -384,6 +384,7 @@ const I18N = {
     'ev.none': 'لا توجد أحداث بهذه التصفية', 'ev.page': 'صفحة {0} من {1} · الإجمالي {2}', 'ev.pick': 'اختر حدثًا لعرض تفاصيله', 'ev.chart': 'الأحداث خلال آخر 24 ساعة',
     'ev.openPb': 'فتح التسجيل', 'ev.openLive': 'فتح البث', 'ev.assignMe': 'تكليفي بالمتابعة', 'ev.note': 'إضافة ملاحظة', 'ev.close': 'إغلاق الحدث', 'ev.reopen': 'إعادة فتح', 'ev.history': 'سجل المتابعة',
     'ev.conn': 'الاتصال بأحداث الأجهزة: {0} من {1}',
+    'ev.refused': '{0} جهاز يرفض إرسال الأحداث (حد اتصالات الإنذار ممتلئ أو التنبيه غير مفعّل)',
     'ev.setupHint': 'لا تصل الأحداث إلا إذا فُعّل «Notify Surveillance Center» في Linkage لكل حدث على الـNVR، وكان حساب الجهاز يملك صلاحية الإنذارات.',
     'evt.videoloss': 'فقدان الفيديو', 'evt.shelteralarm': 'تغطية/عبث بالكاميرا', 'evt.linedetection': 'عبور خط', 'evt.fielddetection': 'دخول منطقة', 'evt.regionentrance': 'دخول منطقة',
     'evt.regionexiting': 'خروج من منطقة', 'evt.vmd': 'حركة', 'evt.diskerror': 'خطأ هارد', 'evt.diskfull': 'امتلاء هارد', 'evt.illaccess': 'محاولة دخول غير مصرح', 'evt.device.offline': 'انقطاع اتصال الجهاز', 'evt.device.online': 'عودة اتصال الجهاز',
@@ -495,6 +496,7 @@ const I18N = {
     'ev.none': 'No events for this filter', 'ev.page': 'Page {0} of {1} · total {2}', 'ev.pick': 'Choose an event to see details', 'ev.chart': 'Events in the last 24 hours',
     'ev.openPb': 'Open recording', 'ev.openLive': 'Open live', 'ev.assignMe': 'Assign to me', 'ev.note': 'Add note', 'ev.close': 'Close event', 'ev.reopen': 'Reopen', 'ev.history': 'Follow-up history',
     'ev.conn': 'Device event connections: {0} of {1}',
+    'ev.refused': '{0} device(s) refuse to send events (alarm connection limit reached or alerts disabled)',
     'ev.setupHint': 'Events arrive only if “Notify Surveillance Center” is enabled in each event’s Linkage on the NVR and the device account has alarm permission.',
     'evt.videoloss': 'Video loss', 'evt.shelteralarm': 'Camera tampering', 'evt.linedetection': 'Line crossing', 'evt.fielddetection': 'Intrusion', 'evt.regionentrance': 'Region entrance',
     'evt.regionexiting': 'Region exit', 'evt.vmd': 'Motion', 'evt.diskerror': 'Disk error', 'evt.diskfull': 'Disk full', 'evt.illaccess': 'Illegal access', 'evt.device.offline': 'Device connection lost', 'evt.device.online': 'Device connection restored',
@@ -1427,8 +1429,8 @@ async function evLoad() {
   const s = st.stats || {}, k = $('#eKpi'); k.textContent = '';
   k.append(card(IC.bell, s.total || 0, t('ev.today')), card(IC.off, s.critical || 0, t('ev.sev.critical'), s.critical ? 'bad' : 'ok'), card(IC.bell, s.medium || 0, t('ev.sev.medium'), s.medium ? 'warn' : ''),
     card(IC.ok, s.info || 0, t('ev.sev.info')), card(IC.bell, s['status.new'] || 0, t('ev.st.new'), s['status.new'] ? 'warn' : 'ok'), card(IC.clock, s['status.progress'] || 0, t('ev.st.progress')));
-  const lis = Object.values(st.listeners || {}); const okN = lis.filter(x => x === 'connected').length;
-  $('#eConn').textContent = t('ev.conn', okN, lis.length); $('#eConn').style.color = okN < lis.length ? 'var(--warn)' : 'var(--ok)';
+  const lis = Object.values(st.listeners || {}); const okN = lis.filter(x => x === 'connected').length, refN = lis.filter(x => x === 'refused').length;
+  $('#eConn').textContent = t('ev.conn', okN, lis.length) + (refN ? ' · ' + t('ev.refused', refN) : ''); $('#eConn').style.color = okN < lis.length ? 'var(--warn)' : 'var(--ok)';
   stackBars($('#eHist'), (st.hist || []).map((h, i) => ({label: i % 3 === 0 ? pad(new Date(st.since + i * 36e5).getHours()) + ':00' : '', values: {c: h[0], m: h[1], i: h[2]}})), ['c', 'm', 'i'], ['#ef5350', '#f2c94c', '#35a7ff'], {empty: t('ev.none')});
   const tb = $('#eRows'); tb.textContent = '';
   for (const e of ev.rows) {

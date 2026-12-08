@@ -2,6 +2,8 @@ package events
 
 import (
 	"context"
+	"errors"
+	"io"
 	"sync"
 	"time"
 
@@ -71,6 +73,7 @@ func (l *Listener) set(id, st string) {
 func (l *Listener) run(ctx context.Context, deviceID string) {
 	backoff := 5 * time.Second
 	wasUp := true
+	var started time.Time
 	for ctx.Err() == nil {
 		d, err := l.Cat.Device(deviceID)
 		if err != nil {
@@ -92,7 +95,7 @@ func (l *Listener) run(ctx context.Context, deviceID string) {
 		if err == nil {
 			ch := make(chan provider.DeviceEvent, 64)
 			done := make(chan error, 1)
-			started := time.Now()
+			started = time.Now()
 			go func() { done <- es.Events(ctx, cfg, ch) }()
 			l.set(deviceID, "connected")
 			if !wasUp {
@@ -118,7 +121,13 @@ func (l *Listener) run(ctx context.Context, deviceID string) {
 		if ctx.Err() != nil {
 			return
 		}
-		l.set(deviceID, "error: "+err.Error())
+		if errors.Is(err, io.ErrUnexpectedEOF) && time.Since(started) < 15*time.Second {
+			// device answers 200 then closes at once: it is refusing to push
+			// events (alarm connection limit reached, or alerts not enabled)
+			l.set(deviceID, "refused")
+		} else {
+			l.set(deviceID, "error: "+err.Error())
+		}
 		if wasUp && provider.KindOf(err) == provider.KindOffline {
 			l.record(d, provider.DeviceEvent{Time: time.Now().UTC(), Type: "device.offline", Active: true, Detail: err.Error()})
 			wasUp = false
