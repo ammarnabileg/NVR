@@ -64,7 +64,12 @@ func (p *Provider) Events(ctx context.Context, cfg provider.DeviceConfig, out ch
 		return classify(resp.StatusCode, b, "GET alertStream")
 	}
 	clk := p.clock(ctx, cfg, c)
-	return readAlertStream(resp.Header.Get("Content-Type"), resp.Body, clk, func(e provider.DeviceEvent) {
+	var body io.Reader = resp.Body
+	if Debug != nil { // -v: show headers and the first 8 KB exactly as received
+		Debug(fmt.Sprintf("alertStream connected: Content-Type=%q", resp.Header.Get("Content-Type")))
+		body = io.TeeReader(resp.Body, &debugDump{left: 8192, t0: time.Now()})
+	}
+	return readAlertStream(resp.Header.Get("Content-Type"), body, clk, func(e provider.DeviceEvent) {
 		select {
 		case out <- e:
 		case <-ctx.Done():
@@ -164,3 +169,17 @@ func ChannelKeyForEvent(ch string) string {
 }
 
 var _ provider.EventSource = (*Provider)(nil)
+
+type debugDump struct {
+	left int
+	t0   time.Time
+}
+
+func (d *debugDump) Write(b []byte) (int, error) {
+	if d.left > 0 {
+		n := min(len(b), d.left)
+		d.left -= n
+		Debug(fmt.Sprintf("--- +%s raw %d bytes ---\n%s", time.Since(d.t0).Round(time.Millisecond), n, scrub(b[:n])))
+	}
+	return len(b), nil
+}
