@@ -261,6 +261,7 @@ func (a *App) schedules(deviceID string) (map[string]any, error) {
 				cancel1()
 				if err != nil {
 					m["err"] = describe(err)
+					logf("sched.list %s/%s: %v", c.DeviceName, c.ChannelKey, err)
 				} else {
 					m["mode"], m["modes"] = s.Mode, s.Modes
 				}

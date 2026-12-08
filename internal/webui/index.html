@@ -853,7 +853,7 @@ const dv = {list: [], sel: null, cams: [], q: '', cur: null, rec: {}, sched: {}}
 function paintMode(td, m) {
   if (!m) { td.textContent = ''; return; }
   if (m === 'loading') { td.textContent = t('rec.checking'); td.style.color = 'var(--dim)'; return; }
-  if (m.err) { td.textContent = t('rec.unknown'); td.title = m.err; td.style.color = 'var(--dim)'; return; }
+  if (m.err) { td.textContent = t('rec.unknown') + ' — ' + m.err.split(' (')[0]; td.title = m.err; td.style.color = 'var(--dim)'; return; }
   td.textContent = t('mode.' + m.mode) + (m.backup ? ' ↺' : '');
   td.title = (m.modes || []).join(', ') + (m.backup ? ' · ' + t('sch.hasBackup') : '');
   td.style.color = m.mode === 'continuous' ? 'var(--ok)' : m.mode === 'event' || m.mode === 'mixed' ? 'var(--warn)' : 'var(--bad)';
