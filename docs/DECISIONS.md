@@ -52,3 +52,11 @@ frame only (live: selected tile; playback: selected lane or all lanes), saved
 to Pictures\NVRViewer, never overwriting. Each picture is recorded in the
 audit log with user, camera, video time and SHA-256. Video clip export / MP4 /
 local recording remain NOT allowed until decided separately.
+
+## 2026-12-09 — MP4 export allowed
+Product owner approved video export. Design:
+- From playback only (recorded footage), 1 s – 60 min, 1–8 cameras; new permission `export` (admin, operator; not viewer).
+- Main-stream recording remuxed into MP4 by a headless libmpv (`stream-record`), no re-encoding, so quality and codec are the NVR's own.
+- Saved to Videos\NVRViewer with a .txt side-car (camera, from/to, user, SHA-256). Every request and result is in the audit log.
+- At most 2 exports at a time (NVR playback session limits). Runs at about real time.
+- Open: whether MP4 muxing of the NVR's H.265 always succeeds (field test); H.265 patent/licensing question for redistribution remains with the lawyer.

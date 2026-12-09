@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/ammarnabileg/nvr/internal/auth"
 )
@@ -189,6 +190,37 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 			return nil, errForbidden
 		}
 		return a.usersMethod(u, method, raw, str)
+	}
+	if strings.HasPrefix(method, "export.") {
+		if !u.Role.Can(auth.PermExport) {
+			return nil, errForbidden
+		}
+		var in struct {
+			Cams     []string
+			From, To int64 // unix ms
+			ID       int
+		}
+		_ = json.Unmarshal(raw, &in)
+		switch method {
+		case "export.start": // audited per clip when it ends (with file fingerprint)
+			js, err := a.exportStart(u.Username, in.Cams, time.UnixMilli(in.From), time.UnixMilli(in.To))
+			if err == nil {
+				_ = a.Auth.Audit(u.Username, "export.requested", fmt.Sprintf("%s → %s: %s", time.UnixMilli(in.From).Format("2006-01-02 15:04:05"), time.UnixMilli(in.To).Format("15:04:05"), camNamesOf(a, in.Cams)))
+			}
+			return js, err
+		case "export.list":
+			return a.exportList(), nil
+		case "export.cancel":
+			a.exportCancel(in.ID)
+			return nil, nil
+		case "export.open":
+			d, err := clipDir()
+			if err == nil {
+				err = openFolder(d)
+			}
+			return nil, err
+		}
+		return nil, errForbidden
 	}
 	if method == "snapshot" { // saved pictures are evidence: who, which camera, video time, fingerprint
 		var in struct {
@@ -379,4 +411,14 @@ func (a *App) auditAction(u *auth.User, method string, raw json.RawMessage) {
 	case "saveGroup", "saveLayout", "renameCamera":
 		_ = a.Auth.Audit(u.Username, method, "")
 	}
+}
+
+func camNamesOf(a *App, ids []string) string {
+	var n []string
+	for _, id := range ids {
+		if c, err := a.Cat.Camera(id); err == nil {
+			n = append(n, c.DeviceName+"/"+c.Label())
+		}
+	}
+	return strings.Join(n, ", ")
 }

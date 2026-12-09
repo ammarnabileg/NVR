@@ -34,11 +34,12 @@ const (
 	PermDevices  Perm = "devices"
 	PermUsers    Perm = "users"
 	PermDiag     Perm = "diag"
+	PermExport   Perm = "export" // save video clips (evidence) from recordings
 )
 
 var rolePerms = map[Role][]Perm{
-	Admin:    {PermLive, PermPlayback, PermLayouts, PermDevices, PermUsers, PermDiag},
-	Operator: {PermLive, PermPlayback, PermLayouts, PermDiag},
+	Admin:    {PermLive, PermPlayback, PermLayouts, PermDevices, PermUsers, PermDiag, PermExport},
+	Operator: {PermLive, PermPlayback, PermLayouts, PermDiag, PermExport},
 	Viewer:   {PermLive},
 }
 

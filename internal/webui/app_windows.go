@@ -62,6 +62,7 @@ type App struct {
 	user   *auth.User // nil = logged out
 
 	lastLiveAudit string
+	exporter      *exporter
 	fsSaved       int32 // window style before full screen (UI thread only)
 }
 
@@ -186,6 +187,7 @@ func (a *App) shutdown() {
 		pb.Close()
 	}
 	a.live.close()
+	a.cancelAllExports()
 }
 
 var _ = unsafe.Pointer(nil)

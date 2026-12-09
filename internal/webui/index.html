@@ -278,6 +278,7 @@ header{background:linear-gradient(180deg,#0b1a2e,#081424)}
   </aside>
   <main>
     <div class="grid" id="pgrid"></div>
+    <div id="exPanel" class="panel hide" style="position:fixed;bottom:12px;inset-inline-start:12px;width:430px;max-height:40vh;overflow:auto;z-index:50;display:flex;flex-direction:column;gap:6px"></div>
     <div class="transport">
       <!-- time runs left→right on the timeline, so the transport does too, in both languages -->
       <div class="row" dir="ltr">
@@ -291,7 +292,8 @@ header{background:linear-gradient(180deg,#0b1a2e,#081424)}
         <span class="bigtime" id="ptimeBig">--:--:--</span>
         <span class="sec" id="pdateBig"></span>
         <input type="time" id="pgo" step="1" style="width:130px" data-aria="pb.goto"><button id="bGo" data-i="pb.go"></button>
-        <button class="icon" id="bSnapP" data-aria="snap.pb">📷</button><button class="icon snapDir" data-aria="snap.folder">📁</button>
+        <button class="icon" id="bSnapP" data-aria="snap.pb">📷</button>
+        <button id="bExport" data-perm="export" data-i="ex.btn"></button><button class="icon snapDir" data-aria="snap.folder">📁</button>
         <span class="grow"></span>
         <span id="spanBtns" class="row"></span>
         <button class="health" data-i="health.btn"></button>
@@ -413,6 +415,10 @@ const I18N = {
     'snap.ok': 'تم حفظ {0} لقطة في الصور ← NVRViewer ({1}) وتسجيلها في سجل التدقيق',
     'lsel.tile': 'مربع {0}', 'lsel.snap': 'لقطة', 'lsel.audio': 'الصوت', 'lsel.addPb': '➕ أضف لقائمة المراجعة ({0}/8)', 'lsel.inPb': '✓ في قائمة المراجعة ({0}/8)', 'lsel.pbFull': 'قائمة المراجعة ممتلئة (8 كاميرات)',
     'lsel.added': 'أُضيفت {0} للمراجعة ({1}/8)', 'lsel.pb1': '⏪ مراجعة آخر دقيقة', 'lsel.pb10': '⏪ مراجعة آخر 10 دقائق', 'lsel.goPb': '▶ فتح المراجعة ({0} كاميرا)',
+    'ex.btn': '⬇ تصدير فيديو', 'ex.title': 'تصدير مقطع فيديو MP4', 'ex.openFirst': 'افتح مراجعة أولًا', 'ex.cams': 'الكاميرات: {0}', 'ex.from': 'من (يوم {0})', 'ex.dur': 'المدة',
+    'ex.m1': 'دقيقة', 'ex.m2': 'دقيقتان', 'ex.m5': '5 دقائق', 'ex.m10': '10 دقائق', 'ex.m15': '15 دقيقة', 'ex.m30': '30 دقيقة', 'ex.m60': 'ساعة',
+    'ex.note': 'يُحفظ في الفيديوهات ← NVRViewer بنفس جودة التسجيل الأصلي (Main) بدون إعادة ترميز، ومعه ملف نصي بالبيانات وبصمة SHA-256، ويُسجّل في التدقيق. الجهاز يرسل التسجيل بسرعة التشغيل العادية تقريبًا: مقطع 10 دقائق يستغرق حوالي 10 دقائق. لاختيار كاميرا واحدة اضغط اسمها في الشريط الزمني.',
+    'ex.start': 'ابدأ التصدير', 'ex.panel': 'التصدير', 'ex.st.queued': 'في الانتظار', 'ex.st.running': 'جارٍ', 'ex.st.done': 'تم', 'ex.st.short': 'تم جزئيًا (انتهى التسجيل قبل نهاية المدة)', 'ex.st.failed': 'فشل', 'ex.st.cancelled': 'أُلغي',
     'nav.events': 'التنبيهات', 'ev.today': 'أحداث آخر 24 ساعة', 'ev.sev.critical': 'حرجة', 'ev.sev.medium': 'متوسطة', 'ev.sev.info': 'معلوماتية',
     'ev.st.new': 'غير معالجة', 'ev.st.progress': 'تحت المتابعة', 'ev.st.closed': 'مغلقة', 'ev.filters': 'عوامل التصفية', 'ev.period': 'الفترة', 'ev.h24': 'آخر 24 ساعة', 'ev.d7': 'آخر 7 أيام', 'ev.d30': 'آخر 30 يومًا', 'ev.all': 'الكل',
     'ev.type': 'النوع', 'ev.source': 'المصدر', 'ev.assignee': 'المكلّف', 'ev.hideMotion': 'إخفاء أحداث الحركة', 'ev.searchPh': 'بحث في الأحداث (كاميرا، جهاز، وصف)',
@@ -542,6 +548,10 @@ const I18N = {
     'snap.ok': 'Saved {0} snapshot(s) to Pictures → NVRViewer ({1}) and recorded in the audit log',
     'lsel.tile': 'Tile {0}', 'lsel.snap': 'Snapshot', 'lsel.audio': 'Sound', 'lsel.addPb': '➕ Add to playback list ({0}/8)', 'lsel.inPb': '✓ In playback list ({0}/8)', 'lsel.pbFull': 'Playback list is full (8 cameras)',
     'lsel.added': 'Added {0} to playback ({1}/8)', 'lsel.pb1': '⏪ Review last minute', 'lsel.pb10': '⏪ Review last 10 minutes', 'lsel.goPb': '▶ Open playback ({0} cameras)',
+    'ex.btn': '⬇ Export video', 'ex.title': 'Export MP4 clip', 'ex.openFirst': 'Open playback first', 'ex.cams': 'Cameras: {0}', 'ex.from': 'From (day {0})', 'ex.dur': 'Duration',
+    'ex.m1': '1 minute', 'ex.m2': '2 minutes', 'ex.m5': '5 minutes', 'ex.m10': '10 minutes', 'ex.m15': '15 minutes', 'ex.m30': '30 minutes', 'ex.m60': '1 hour',
+    'ex.note': 'Saved to Videos → NVRViewer at the original recording quality (main stream), not re-encoded, with a text file of details and a SHA-256 fingerprint; recorded in the audit log. The NVR sends recordings at about normal speed: a 10-minute clip takes about 10 minutes. To export one camera only, click its name on the timeline.',
+    'ex.start': 'Start export', 'ex.panel': 'Exports', 'ex.st.queued': 'Queued', 'ex.st.running': 'Running', 'ex.st.done': 'Done', 'ex.st.short': 'Partial (recording ended early)', 'ex.st.failed': 'Failed', 'ex.st.cancelled': 'Cancelled',
     'nav.events': 'Events', 'ev.today': 'Events, last 24h', 'ev.sev.critical': 'Critical', 'ev.sev.medium': 'Medium', 'ev.sev.info': 'Info',
     'ev.st.new': 'Unhandled', 'ev.st.progress': 'In progress', 'ev.st.closed': 'Closed', 'ev.filters': 'Filters', 'ev.period': 'Period', 'ev.h24': 'Last 24 hours', 'ev.d7': 'Last 7 days', 'ev.d30': 'Last 30 days', 'ev.all': 'All',
     'ev.type': 'Type', 'ev.source': 'Source', 'ev.assignee': 'Assignee', 'ev.hideMotion': 'Hide motion events', 'ev.searchPh': 'Search events (camera, device, description)',
@@ -1587,6 +1597,43 @@ function selPanel() {
   btn('📷 ' + t('lsel.snap'), () => doSnap('live', i));
   btn((lvx.audio === i ? '🔊 ' : '🔇 ') + t('lsel.audio'), () => { $('#bAudio').click(); setTimeout(selPanel, 300); });
   btn(t('live.zoom'), () => toggleZoom(i));
+}
+// ---------- VIDEO EXPORT (MP4) ----------
+$('#bExport').onclick = async () => {
+  if (!pb.open || !pb.chosen.length) return toast(t('ex.openFirst'), true);
+  const cur = nowMs(), lanes = pb.lane >= 0 ? [pb.chosen[pb.lane]] : pb.chosen;
+  const box = el('div'); box.style.minWidth = '420px';
+  const fromI = el('input'); fromI.type = 'time'; fromI.step = 1; fromI.value = hms(new Date(cur - 30e3));
+  const dur = el('select'); [[1, 'ex.m1'], [2, 'ex.m2'], [5, 'ex.m5'], [10, 'ex.m10'], [15, 'ex.m15'], [30, 'ex.m30'], [60, 'ex.m60']].forEach(([v, k]) => { const o = el('option', null, t(k)); o.value = v; dur.append(o); }); dur.value = 1;
+  const l1 = el('label', 'f'); l1.append(el('span', null, t('ex.from', ymd(new Date(cur)))), fromI);
+  const l2 = el('label', 'f'); l2.append(el('span', null, t('ex.dur')), dur);
+  box.append(el('div', null, t('ex.cams', lanes.map(c => c.Label).join('، '))), two(l1, l2), el('div', 'sec', t('ex.note')));
+  if (!await modal(t('ex.title'), box, [[t('ex.start'), true, true], [t('cancel'), false]])) return;
+  const day = ymd(new Date(cur)), from = new Date(day + 'T' + (fromI.value.length === 5 ? fromI.value + ':00' : fromI.value)).getTime();
+  try { await api('export.start', {Cams: lanes.map(c => c.ID), From: from, To: from + (+dur.value) * 6e4}); exPoll(); } catch (e) { fail(e); }
+};
+let exTimer = null;
+async function exPoll() {
+  let js; try { js = await api('export.list'); } catch (e) { return; }
+  const box = $('#exPanel'); box.textContent = '';
+  if (!js || !js.length) { box.classList.add('hide'); return; }
+  box.classList.remove('hide'); box.style.display = 'flex';
+  const head = el('div', 'row'); head.append(el('b', 'grow', t('ex.panel')), Object.assign(el('button', 'mini', '📁'), {onclick: () => api('export.open').catch(fail)}), Object.assign(el('button', 'mini', '✕'), {onclick: () => box.classList.add('hide')}));
+  box.append(head);
+  let active = false;
+  for (const j of js.slice(0, 20)) {
+    const r = el('div'); r.style.cssText = 'border-top:1px solid var(--line);padding-top:6px';
+    const run = j.state === 'queued' || j.state === 'running'; active ||= run;
+    const st = el('span', 'sec', t('ex.st.' + j.state) + (j.state === 'running' ? ' ' + Math.round(j.progress * 100) + '%' : ''));
+    st.style.color = j.state === 'done' ? 'var(--ok)' : j.state === 'failed' ? 'var(--bad)' : j.state === 'short' ? 'var(--warn)' : '';
+    const line = el('div', 'row'); line.append(el('span', 'grow', j.camera), st);
+    if (run) line.append(Object.assign(el('button', 'mini', '■'), {title: t('cancel'), onclick: () => api('export.cancel', {ID: j.id}).then(exPoll)}));
+    r.append(line, el('div', 'sec', ymd(new Date(j.from)) + ' ' + hms(new Date(j.from)) + ' → ' + hms(new Date(j.to))));
+    if (j.state === 'running') { const b = el('div'); b.style.cssText = 'height:4px;background:var(--line);border-radius:2px'; const f = el('div'); f.style.cssText = `height:4px;width:${Math.round(j.progress * 100)}%;background:var(--accent);border-radius:2px`; b.append(f); r.append(b); }
+    if (j.err) r.append(el('div', 'sec', j.err));
+    box.append(r);
+  }
+  clearTimeout(exTimer); if (active) exTimer = setTimeout(exPoll, 1000);
 }
 // ---------- STREAM CHOICE (remembered per PC) ----------
 for (const [id, key] of [['lStream', 'nvr.liveStream'], ['pStream', 'nvr.pbStream']]) {
