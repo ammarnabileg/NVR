@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/ammarnabileg/nvr/internal/backup"
 	"io"
 	"log"
 	"os"
@@ -41,6 +42,13 @@ func main() {
 	if v := os.Getenv("NVR_HWDEC"); v != "" { // e.g. "no" to force software, "d3d11va"
 		media.HWDec = v
 	}
+	// a restore staged in the previous session replaces the database now,
+	// before it is opened (the old file is kept next to it)
+	if ok, kept, err := backup.ApplyPending(dir, "nvr.db"); err != nil {
+		fatal(dir, "restore", err)
+	} else if ok {
+		log.Printf("restore applied; previous database kept as %s", filepath.Base(kept))
+	}
 	db, err := store.Open(filepath.Join(dir, "nvr.db"))
 	if err != nil {
 		fatal(dir, "database", err)
@@ -54,7 +62,8 @@ func main() {
 			fatal(dir, "webview2", fmt.Errorf("Microsoft Edge WebView2 Runtime is required (accounts are enabled): %v", err))
 		}
 		if err := webui.RuntimeAvailable(); err == nil {
-			wa := &webui.App{Cat: catalog.New(db, credentials.NewSystem()), Diag: diag.New(), NewVideo: media.NewMPV, DataDir: dir, Auth: authSvc, HealthStore: health.NewStore(db), Events: events.NewStore(db)}
+			creds := credentials.NewSystem()
+			wa := &webui.App{DB: db, Creds: creds, Cat: catalog.New(db, creds), Diag: diag.New(), NewVideo: media.NewMPV, DataDir: dir, Auth: authSvc, HealthStore: health.NewStore(db), Events: events.NewStore(db)}
 			if os.Getenv("NVR_SKIP_MPV") != "" {
 				wa.MediaErr = fmt.Errorf("disabled by NVR_SKIP_MPV")
 			} else {

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ammarnabileg/nvr/internal/backup"
 	"strings"
 	"sync/atomic"
 
@@ -155,6 +156,32 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 			return nil, errForbidden
 		}
 		return nil, a.startHealth(u.Username)
+	}
+	if strings.HasPrefix(method, "backup.") {
+		// full configuration incl. users and device passwords: admins only
+		if !u.Role.Can(auth.PermUsers) || !u.Role.Can(auth.PermDevices) {
+			return nil, errForbidden
+		}
+		var in struct{ Pass, Data string }
+		_ = json.Unmarshal(raw, &in)
+		switch method {
+		case "backup.export":
+			res, err := a.backupExport(in.Pass)
+			if err == nil {
+				_ = a.Auth.Audit(u.Username, "backup.export", fmt.Sprint(res.(map[string]any)["path"]))
+			}
+			return res, err
+		case "backup.inspect":
+			return a.backupInspect(in.Data, in.Pass)
+		case "backup.restore":
+			res, err := a.backupRestore(in.Data, in.Pass)
+			if err == nil {
+				// written to the CURRENT database; the restored one replaces it at restart
+				_ = a.Auth.Audit(u.Username, "backup.restore", fmt.Sprintf("staged, from %s %s", res.(backup.Manifest).Host, res.(backup.Manifest).Created.Format("2006-01-02 15:04")))
+			}
+			return res, err
+		}
+		return nil, errForbidden
 	}
 	if strings.HasPrefix(method, "users.") || method == "audit" {
 		if !u.Role.Can(auth.PermUsers) {

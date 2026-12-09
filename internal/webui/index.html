@@ -331,6 +331,12 @@ header{background:linear-gradient(180deg,#0b1a2e,#081424)}
     <div class="sec" data-i="users.list"></div>
     <div class="list grow" id="ulist"></div>
     <div class="sec" data-i="users.roles"></div>
+    <div class="panel" style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+      <b data-i="bk.title"></b>
+      <div class="sec" data-i="bk.hint" style="line-height:1.6"></div>
+      <div class="two"><button id="bBkExport" class="primary" data-i="bk.export"></button><button id="bBkImport" data-i="bk.import"></button></div>
+      <input type="file" id="bkFile" accept=".nvrbk" class="hide">
+    </div>
   </aside>
   <main>
     <div class="row"><span style="font-size:17px;font-weight:700" data-i="audit.title"></span><span class="grow"></span><input type="search" id="auq" data-ph="audit.ph" style="width:300px"></div>
@@ -385,6 +391,12 @@ const I18N = {
     'col.model': 'الموديل', 'col.serial': 'الرقم التسلسلي', 'dev.ptzOnly': 'PTZ فقط',
     'stream.lbl': 'جودة البث', 'stream.auto': 'تلقائي (فرعي، رئيسي عند التكبير)', 'stream.sub': 'فرعي Sub', 'stream.main': 'رئيسي Main', 'stream.subPb': 'فرعي Sub (يتطلب تسجيل البث الفرعي على الجهاز)',
     'stream.mainWarn': 'البث الرئيسي لأكثر من 16 كاميرا يحتاج كرت شاشة قوي؛ بدونه سيتقطع الفيديو ويرتفع المعالج',
+    'bk.title': 'نسخ احتياطي ونقل لجهاز آخر', 'bk.hint': 'يشمل الأجهزة وكلمات مرورها، الكاميرات، المجموعات، التخطيطات، المستخدمين، الإعدادات، سجل التدقيق، التقارير والتنبيهات. الملف مشفّر بكلمة سر تختارها.',
+    'bk.export': 'تصدير', 'bk.import': 'استيراد', 'bk.passNew': 'كلمة سر للنسخة (10 حروف على الأقل)', 'bk.passAgain': 'أعد كتابة كلمة السر', 'bk.passMismatch': 'كلمتا السر غير متطابقتين',
+    'bk.working': 'جارٍ إنشاء النسخة…', 'bk.done': 'تم حفظ النسخة على سطح المكتب', 'bk.summary': '{0} أجهزة · {1} كاميرا · {2} مستخدمين · {3} مجموعات · {4} كلمات مرور أجهزة',
+    'bk.missing': 'بدون كلمة مرور (أدخلها يدويًا بعد النقل): {0}', 'bk.keepPass': 'احفظ كلمة السر في مكان آمن. بدونها لا يمكن فتح الملف، ولا توجد طريقة لاسترجاعها. الملف يحتوي كلمات مرور الأجهزة: لا ترسله عبر بريد أو واتساب.',
+    'bk.passEnter': 'كلمة سر النسخة', 'bk.from': 'نسخة من جهاز {0} بتاريخ {1}', 'bk.replaceWarn': 'سيتم استبدال كل البيانات الحالية على هذا الجهاز بما فيها المستخدمين. بعد إعادة التشغيل ستسجّل الدخول بمستخدمي النسخة. تُحفظ البيانات الحالية في ملف جانبي.',
+    'bk.confirmQ': 'استرجاع هذه النسخة؟', 'bk.restore': 'استرجاع', 'bk.staged': 'النسخة جاهزة', 'bk.restart': 'أغلق البرنامج وافتحه من جديد لتطبيق النسخة. حتى ذلك الحين يعمل البرنامج بالبيانات الحالية.',
     'nav.events': 'التنبيهات', 'ev.today': 'أحداث آخر 24 ساعة', 'ev.sev.critical': 'حرجة', 'ev.sev.medium': 'متوسطة', 'ev.sev.info': 'معلوماتية',
     'ev.st.new': 'غير معالجة', 'ev.st.progress': 'تحت المتابعة', 'ev.st.closed': 'مغلقة', 'ev.filters': 'عوامل التصفية', 'ev.period': 'الفترة', 'ev.h24': 'آخر 24 ساعة', 'ev.d7': 'آخر 7 أيام', 'ev.d30': 'آخر 30 يومًا', 'ev.all': 'الكل',
     'ev.type': 'النوع', 'ev.source': 'المصدر', 'ev.assignee': 'المكلّف', 'ev.hideMotion': 'إخفاء أحداث الحركة', 'ev.searchPh': 'بحث في الأحداث (كاميرا، جهاز، وصف)',
@@ -500,6 +512,12 @@ const I18N = {
     'col.model': 'Model', 'col.serial': 'Serial number', 'dev.ptzOnly': 'PTZ only',
     'stream.lbl': 'Stream', 'stream.auto': 'Auto (sub, main when enlarged)', 'stream.sub': 'Sub stream', 'stream.main': 'Main stream', 'stream.subPb': 'Sub stream (needs dual-stream recording on the NVR)',
     'stream.mainWarn': 'Main stream on more than 16 cameras needs a strong GPU; without one video will stutter and CPU will max out',
+    'bk.title': 'Backup & move to another PC', 'bk.hint': 'Includes devices and their passwords, cameras, groups, layouts, users, settings, audit log, reports and events. The file is encrypted with a passphrase you choose.',
+    'bk.export': 'Export', 'bk.import': 'Import', 'bk.passNew': 'Backup passphrase (at least 10 characters)', 'bk.passAgain': 'Type the passphrase again', 'bk.passMismatch': 'Passphrases do not match',
+    'bk.working': 'Creating backup…', 'bk.done': 'Backup saved to the Desktop', 'bk.summary': '{0} devices · {1} cameras · {2} users · {3} groups · {4} device passwords',
+    'bk.missing': 'No password (enter it after moving): {0}', 'bk.keepPass': 'Keep the passphrase somewhere safe. Without it the file cannot be opened and it cannot be recovered. The file contains device passwords: do not send it by email or chat.',
+    'bk.passEnter': 'Backup passphrase', 'bk.from': 'Backup from {0} on {1}', 'bk.replaceWarn': 'ALL current data on this PC will be replaced, users included. After restarting you sign in with the backup\'s users. Current data is kept in a side file.',
+    'bk.confirmQ': 'Restore this backup?', 'bk.restore': 'Restore', 'bk.staged': 'Backup ready', 'bk.restart': 'Close and reopen the app to apply it. Until then the app keeps using the current data.',
     'nav.events': 'Events', 'ev.today': 'Events, last 24h', 'ev.sev.critical': 'Critical', 'ev.sev.medium': 'Medium', 'ev.sev.info': 'Info',
     'ev.st.new': 'Unhandled', 'ev.st.progress': 'In progress', 'ev.st.closed': 'Closed', 'ev.filters': 'Filters', 'ev.period': 'Period', 'ev.h24': 'Last 24 hours', 'ev.d7': 'Last 7 days', 'ev.d30': 'Last 30 days', 'ev.all': 'All',
     'ev.type': 'Type', 'ev.source': 'Source', 'ev.assignee': 'Assignee', 'ev.hideMotion': 'Hide motion events', 'ev.searchPh': 'Search events (camera, device, description)',
@@ -1427,6 +1445,34 @@ async function perfTick() {
 $('#sRefresh').onclick = storLoad;
 
 $('#dPtzOnly').onchange = devCams;
+// ---------- BACKUP / TRANSFER ----------
+$('#bBkExport').onclick = async () => {
+  const p1 = await promptText(t('bk.passNew'), '', 'password'); if (!p1) return;
+  const p2 = await promptText(t('bk.passAgain'), '', 'password'); if (p2 === null) return;
+  if (p1 !== p2) return toast(t('bk.passMismatch'), true);
+  toast(t('bk.working'));
+  try {
+    const r = await api('backup.export', {Pass: p1}); const m = r.manifest;
+    const b = el('div'); b.append(el('div', null, r.path), el('div', 'sec', t('bk.summary', m.counts.devices || 0, m.counts.cameras || 0, m.counts.users || 0, m.counts.groups || 0, m.passwords)));
+    if (m.missing && m.missing.length) b.append(el('div', 'sec', t('bk.missing', m.missing.join(', '))));
+    b.append(el('div', 'sec', t('bk.keepPass')));
+    await modal(t('bk.done'), b, [[t('ok'), true, true]]);
+  } catch (e) { fail(e); }
+};
+$('#bBkImport').onclick = () => { $('#bkFile').value = ''; $('#bkFile').click(); };
+$('#bkFile').onchange = async () => {
+  const f = $('#bkFile').files[0]; if (!f) return;
+  const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(f); });
+  const pass = await promptText(t('bk.passEnter'), '', 'password'); if (!pass) return;
+  let m; try { m = await api('backup.inspect', {Data: data, Pass: pass}); } catch (e) { return fail(e); }
+  const b = el('div');
+  b.append(el('div', null, t('bk.from', m.host || '?', ymd(new Date(m.created)) + ' ' + hms(new Date(m.created)).slice(0, 5))),
+    el('div', 'sec', t('bk.summary', m.counts.devices || 0, m.counts.cameras || 0, m.counts.users || 0, m.counts.groups || 0, m.passwords)),
+    el('div', null, t('bk.replaceWarn')));
+  b.lastChild.style.color = 'var(--warn)';
+  if (!await modal(t('bk.confirmQ'), b, [[t('bk.restore'), true, true], [t('cancel'), false]])) return;
+  try { await api('backup.restore', {Data: data, Pass: pass}); await modal(t('bk.staged'), el('div', null, t('bk.restart')), [[t('ok'), true, true]]); } catch (e) { fail(e); }
+};
 // ---------- STREAM CHOICE (remembered per PC) ----------
 for (const [id, key] of [['lStream', 'nvr.liveStream'], ['pStream', 'nvr.pbStream']]) {
   try { const v = localStorage.getItem(key); if (v) $('#' + id).value = v; } catch (e) {}

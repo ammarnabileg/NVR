@@ -157,3 +157,6 @@ func migrate(db *sql.DB) error {
 	}
 	return nil
 }
+
+// SchemaVersion is the database version this build creates and understands.
+func SchemaVersion() int { return len(migrations) }

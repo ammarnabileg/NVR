@@ -8,9 +8,11 @@ package webui
 
 import (
 	"context"
+	"database/sql"
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"github.com/ammarnabileg/nvr/internal/credentials"
 	"log"
 	"runtime"
 	"runtime/debug"
@@ -37,6 +39,8 @@ import (
 var indexHTML string
 
 type App struct {
+	DB          *sql.DB
+	Creds       credentials.Store
 	Cat         *catalog.Service
 	Diag        *diag.Registry
 	NewVideo    media.Factory
