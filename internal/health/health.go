@@ -58,6 +58,8 @@ type CameraRow struct {
 	// none, "" = unknown). A motion-only camera with nothing in 24h may be
 	// perfectly normal (closed store room at night).
 	RecMode provider.RecMode `json:"recMode,omitempty"`
+	// PasswordRisk: the NVR reports this camera's password as weak/default.
+	PasswordRisk bool `json:"passwordRisk,omitempty"`
 }
 
 // eventDriven: recording only on motion/alarm (fully or part of the day).
@@ -191,6 +193,15 @@ func Evaluate(r *Report, dups []catalog.DupGroup, now time.Time) {
 			add(High, "retention.short", c.Device, c.Name, c.ID, fmt.Sprintf("%.1f/%d", c.RetentionDays, p.RequiredDays))
 		}
 	}
+	pwRisk := map[string]int{}
+	for _, c := range r.Cameras {
+		if c.PasswordRisk {
+			pwRisk[c.Device]++
+		}
+	}
+	for dev, n := range pwRisk {
+		add(High, "security.cameraPassword", dev, "", "", fmt.Sprint(n))
+	}
 	for _, g := range dups {
 		sev, code := Warn, "camera.duplicate"
 		if g.Kind == "ip" {
@@ -266,7 +277,7 @@ func Evaluate(r *Report, dups []catalog.DupGroup, now time.Time) {
 			r.Summary["unchecked"]++ // state UNKNOWN: never count these as healthy
 		}
 	}
-	r.Limits = []string{"tamper", "defaultPasswords", "overwrite"}
+	r.Limits = []string{"tamper", "overwrite"}
 }
 
 // Progress is reported while Run works.
@@ -351,7 +362,8 @@ func Run(ctx context.Context, cat *catalog.Service, pol Policy, prog Progress) (
 			var cw sync.WaitGroup
 			for i, c := range list {
 				i, c := i, c
-				rows[i] = CameraRow{ID: c.ID, Name: c.Label() + " [" + c.ChannelKey + "]", Device: d.Name, Channel: c.ChannelKey}
+				rows[i] = CameraRow{ID: c.ID, Name: c.Label() + " [" + c.ChannelKey + "]", Device: d.Name, Channel: c.ChannelKey,
+					PasswordRisk: c.Refs[provider.RefCamPasswordStatus] == "risk"}
 				on, known := online[c.ChannelKey]
 				rows[i].Online = row.Health.Reachable && (!known || on)
 				if !rows[i].Online {

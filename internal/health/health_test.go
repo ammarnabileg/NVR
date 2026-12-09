@@ -143,3 +143,24 @@ func TestMotionOnlyNoRecordingIsWarn(t *testing.T) {
 		t.Fatalf("3h of motion is not 'partial': %v %v", got, r.Summary)
 	}
 }
+
+func TestCameraPasswordRiskAggregated(t *testing.T) {
+	r := &Report{Policy: DefaultPolicy(), Devices: []DeviceRow{{Name: "n", Health: provider.DeviceHealth{Reachable: true}}}}
+	ok := provider.CameraHealth{Checked: true, Recorded24h: 24 * time.Hour}
+	for i := 0; i < 3; i++ {
+		r.Cameras = append(r.Cameras, CameraRow{Name: "c", Device: "n", Online: true, Health: ok, PasswordRisk: i < 2})
+	}
+	Evaluate(r, nil, time.Now())
+	n := 0
+	for _, f := range r.Findings {
+		if f.Code == "security.cameraPassword" {
+			n++
+			if f.Detail != "2" || f.Severity != High {
+				t.Fatal(f)
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatal("want one finding per device", r.Findings)
+	}
+}

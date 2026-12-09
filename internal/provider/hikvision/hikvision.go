@@ -148,6 +148,9 @@ type inputProxyStatusXML struct {
 		MAC    string `xml:"macAddress"`
 		MAC2   string `xml:"sourceInputPortDescriptor>macAddress"`
 		Serial string `xml:"sourceInputPortDescriptor>serialNumber"`
+		// NVR's own judgement of the camera password ("risk" = weak/default).
+		// Field-verified on DS-9664NI-I16 V4.61.000.
+		PwStatus string `xml:"SecurityStatus>PasswordStatus"`
 	} `xml:"InputProxyChannelStatus"`
 }
 
@@ -169,13 +172,14 @@ func (p *Provider) Channels(ctx context.Context, cfg provider.DeviceConfig) ([]p
 	}
 	complete := true
 	online := map[string]bool{}
-	statusMAC, statusSerial := map[string]string{}, map[string]string{}
+	statusMAC, statusSerial, statusPw := map[string]string{}, map[string]string{}, map[string]string{}
 	var st inputProxyStatusXML
 	if err := c.do(ctx, "GET", "/ISAPI/ContentMgmt/InputProxy/channels/status", nil, &st); err == nil {
 		for _, s := range st.Status {
 			online[s.ID] = s.Online == "true"
 			statusMAC[s.ID] = firstNonEmpty(s.MAC, s.MAC2)
 			statusSerial[s.ID] = s.Serial
+			statusPw[s.ID] = strings.ToLower(strings.TrimSpace(s.PwStatus))
 		}
 	} else if ctx.Err() != nil {
 		return nil, false, ctx.Err()
@@ -215,7 +219,7 @@ func (p *Provider) Channels(ctx context.Context, cfg provider.DeviceConfig) ([]p
 		mac := NormalizeMAC(firstNonEmpty(src.MAC, statusMAC[ch.ID]))
 		for k, v := range map[string]string{RefCamIP: ip, RefCamPort: src.Port, RefCamProtocol: src.Protocol,
 			RefCamModel: src.Model, RefCamSerial: firstNonEmpty(src.Serial, statusSerial[ch.ID]), RefCamFirmware: src.Firmware,
-			RefCamMAC: mac} {
+			RefCamMAC: mac, provider.RefCamPasswordStatus: statusPw[ch.ID]} {
 			if v = strings.TrimSpace(v); v != "" {
 				refs[k] = v
 			}

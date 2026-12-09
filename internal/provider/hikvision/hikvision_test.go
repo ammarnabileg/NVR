@@ -58,7 +58,7 @@ func fakeNVR(t *testing.T) (*httptest.Server, provider.DeviceConfig, *[]string) 
 <InputProxyChannel><id>2</id><name>Gate B</name></InputProxyChannel></InputProxyChannelList>`)
 	})
 	mux.HandleFunc("/ISAPI/ContentMgmt/InputProxy/channels/status", func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, `<InputProxyChannelStatusList><InputProxyChannelStatus><id>1</id><online>true</online></InputProxyChannelStatus>
+		io.WriteString(w, `<InputProxyChannelStatusList><InputProxyChannelStatus><id>1</id><online>true</online><chanDetectResult>connect</chanDetectResult><SecurityStatus><PasswordStatus>risk</PasswordStatus></SecurityStatus></InputProxyChannelStatus>
 <InputProxyChannelStatus><id>2</id><online>false</online></InputProxyChannelStatus></InputProxyChannelStatusList>`)
 	})
 	mux.HandleFunc("/ISAPI/ContentMgmt/StreamingProxy/channels", func(w http.ResponseWriter, r *http.Request) {
@@ -100,6 +100,9 @@ func TestChannelsUseDeviceStreamMapping(t *testing.T) {
 	}
 	if chs[0].Refs[RefMainStream] != "3301" || chs[0].Refs[RefSubStream] != "3302" || chs[0].Refs[RefStreamSource] != "device" {
 		t.Fatalf("mapping: %v", chs[0].Refs)
+	}
+	if chs[0].Refs[provider.RefCamPasswordStatus] != "risk" || chs[1].Refs[provider.RefCamPasswordStatus] != "" {
+		t.Fatalf("password status (format from DS-9664NI-I16 V4.61.000): %v / %v", chs[0].Refs, chs[1].Refs)
 	}
 	if chs[1].Refs[RefMainStream] != "201" || chs[1].Refs[RefStreamSource] != "derived" || chs[1].Online {
 		t.Fatalf("fallback: %+v", chs[1])

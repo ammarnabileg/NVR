@@ -110,6 +110,11 @@ type Stream struct {
 // cannot do it ignore it. Search always uses the main recording.
 const RefPlaybackQuality = "pb.quality"
 
+// RefCamPasswordStatus in Channel.Refs: the NVR's own verdict on the
+// camera's password, as the device words it ("risk" = weak or default).
+// Never derived by trying passwords.
+const RefCamPasswordStatus = "cam.pwStatus"
+
 // Segment is a recorded span in UTC, [Start, End).
 type Segment struct {
 	Start, End time.Time
