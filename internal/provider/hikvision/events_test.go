@@ -53,7 +53,7 @@ func TestReadAlertStreamBareXML(t *testing.T) {
 // Content-Length, and the NVR closes without a closing boundary. Both parts
 // (including the last) must be delivered.
 func TestReadAlertStreamField(t *testing.T) {
-	f, err := os.Open("testdata/alertstream_DS-9664NI-I16.bin")
+	f, err := os.Open("testdata/alertstream_DS-9664NI-I16.raw.bin")
 	if err != nil {
 		t.Fatal(err)
 	}

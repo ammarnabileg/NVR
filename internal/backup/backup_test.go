@@ -18,6 +18,7 @@ func TestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer db.Close() // Windows cannot delete an open file
 	creds := credentials.NewMemory()
 	cat := catalog.New(db, creds)
 	d := &catalog.Device{Name: "NVR-A", Vendor: "hikvision", Host: "10.0.0.5", HTTPPort: 80, RTSPPort: 554, Username: "viewer"}
