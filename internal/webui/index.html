@@ -235,6 +235,7 @@ header{background:linear-gradient(180deg,#0b1a2e,#081424)}
 <section class="view" id="v-live">
   <aside>
     <div id="mediaBanner" class="banner hide"></div>
+    <div id="lsel" class="panel hide" style="display:flex;flex-direction:column;gap:6px"></div>
     <label class="f"><span data-i="search"></span><input type="search" id="lq" data-ph="search.ph"></label>
     <div class="sec" data-i="live.groups"></div>
     <div class="list" id="lgroups" style="max-height:170px"></div>
@@ -410,6 +411,8 @@ const I18N = {
     'mdl.hint': 'علّم على الموديل الـPTZ. كل الكاميرات بهذا الموديل ستظهر بعلامة PTZ وفي فلتر «PTZ فقط».', 'mdl.byName': 'معروف أنه PTZ من اسم الموديل', 'mdl.unknown': '(الجهاز لم يرسل الموديل)',
     'snap.live': 'لقطة للكاميرا المحددة (بدقة البث الحالي)', 'snap.pb': 'لقطة للكاميرا المحددة، أو لكل الكاميرات إن لم تحدد', 'snap.folder': 'فتح مجلد اللقطات',
     'snap.ok': 'تم حفظ {0} لقطة في الصور ← NVRViewer ({1}) وتسجيلها في سجل التدقيق',
+    'lsel.tile': 'مربع {0}', 'lsel.snap': 'لقطة', 'lsel.audio': 'الصوت', 'lsel.addPb': '➕ أضف لقائمة المراجعة ({0}/8)', 'lsel.inPb': '✓ في قائمة المراجعة ({0}/8)', 'lsel.pbFull': 'قائمة المراجعة ممتلئة (8 كاميرات)',
+    'lsel.added': 'أُضيفت {0} للمراجعة ({1}/8)', 'lsel.pb1': '⏪ مراجعة آخر دقيقة', 'lsel.pb10': '⏪ مراجعة آخر 10 دقائق', 'lsel.goPb': '▶ فتح المراجعة ({0} كاميرا)',
     'nav.events': 'التنبيهات', 'ev.today': 'أحداث آخر 24 ساعة', 'ev.sev.critical': 'حرجة', 'ev.sev.medium': 'متوسطة', 'ev.sev.info': 'معلوماتية',
     'ev.st.new': 'غير معالجة', 'ev.st.progress': 'تحت المتابعة', 'ev.st.closed': 'مغلقة', 'ev.filters': 'عوامل التصفية', 'ev.period': 'الفترة', 'ev.h24': 'آخر 24 ساعة', 'ev.d7': 'آخر 7 أيام', 'ev.d30': 'آخر 30 يومًا', 'ev.all': 'الكل',
     'ev.type': 'النوع', 'ev.source': 'المصدر', 'ev.assignee': 'المكلّف', 'ev.hideMotion': 'إخفاء أحداث الحركة', 'ev.searchPh': 'بحث في الأحداث (كاميرا، جهاز، وصف)',
@@ -537,6 +540,8 @@ const I18N = {
     'mdl.hint': 'Tick the PTZ models. Every camera of that model gets the PTZ badge and shows under “PTZ only”.', 'mdl.byName': 'Known PTZ from the model name', 'mdl.unknown': '(model not reported by the NVR)',
     'snap.live': 'Snapshot of the selected camera (at the current stream resolution)', 'snap.pb': 'Snapshot of the selected camera, or all cameras if none is selected', 'snap.folder': 'Open snapshots folder',
     'snap.ok': 'Saved {0} snapshot(s) to Pictures → NVRViewer ({1}) and recorded in the audit log',
+    'lsel.tile': 'Tile {0}', 'lsel.snap': 'Snapshot', 'lsel.audio': 'Sound', 'lsel.addPb': '➕ Add to playback list ({0}/8)', 'lsel.inPb': '✓ In playback list ({0}/8)', 'lsel.pbFull': 'Playback list is full (8 cameras)',
+    'lsel.added': 'Added {0} to playback ({1}/8)', 'lsel.pb1': '⏪ Review last minute', 'lsel.pb10': '⏪ Review last 10 minutes', 'lsel.goPb': '▶ Open playback ({0} cameras)',
     'nav.events': 'Events', 'ev.today': 'Events, last 24h', 'ev.sev.critical': 'Critical', 'ev.sev.medium': 'Medium', 'ev.sev.info': 'Info',
     'ev.st.new': 'Unhandled', 'ev.st.progress': 'In progress', 'ev.st.closed': 'Closed', 'ev.filters': 'Filters', 'ev.period': 'Period', 'ev.h24': 'Last 24 hours', 'ev.d7': 'Last 7 days', 'ev.d30': 'Last 30 days', 'ev.all': 'All',
     'ev.type': 'Type', 'ev.source': 'Source', 'ev.assignee': 'Assignee', 'ev.hideMotion': 'Hide motion events', 'ev.searchPh': 'Search events (camera, device, description)',
@@ -813,7 +818,7 @@ function renderGrid() {
     if (live.zoom >= 0) { if (i === live.zoom) x.classList.add('zoom'); else x.classList.add('hide'); }
     const th = el('div', 'th'); th.innerHTML = '<span class="dot"></span><b></b><span class="r"></span>';
     x.append(th, el('div', 'vid'));
-    x.onclick = () => { live.sel = i; g.querySelectorAll('.tile.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); if (typeof audioBtn === 'function') audioBtn(); };
+    x.onclick = () => { live.sel = i; g.querySelectorAll('.tile.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); if (typeof audioBtn === 'function') audioBtn(); if (typeof selPanel === 'function') selPanel(); };
     th.ondblclick = () => toggleZoom(i);
     th.draggable = true; th.ondragstart = ev => { ev.dataTransfer.setData('text/tile', String(i)); };
     x.ondragover = e => { e.preventDefault(); x.classList.add('drop'); };
@@ -859,7 +864,7 @@ function toggleZoom(i) { live.zoom = live.zoom === i ? -1 : i; renderGrid(); liv
 async function livePoll() {
   if (!live.active) return;
   try {
-    const s = await api('live.state'); live.tiles = s.tiles || {}; paintTiles();
+    const s = await api('live.state'); live.tiles = s.tiles || {}; paintTiles(); if (!$('#lsel').classList.contains('hide') && !$('#lsel').dataset.lbl && (live.tiles[live.sel] || {}).label) { $('#lsel').dataset.lbl = 1; selPanel(); }
     const h = $('#hdev'); h.textContent = ''; h.append(el('span', null, s.devices + ' ' + t('devices')));
     if (s.offline) { h.append(' · '); const x = el('span', null, s.offline + ' ' + t('offline')); x.style.color = 'var(--bad)'; h.append(x); }
   } catch (e) {}
@@ -1554,6 +1559,35 @@ async function doSnap(kind, idx) {
 $('#bSnapL').onclick = () => doSnap('live', live.sel);
 $('#bSnapP').onclick = () => doSnap('pb', pb.lane ?? -1);
 document.querySelectorAll('.snapDir').forEach(b => b.onclick = () => api('snapshot.open').catch(fail));
+// ---------- LIVE: selected-camera side panel ----------
+function selPanel() {
+  const box = $('#lsel'), i = live.sel, id = live.cells[i], s = live.tiles[i] || {};
+  box.dataset.lbl = s.label ? '1' : '';
+  box.textContent = '';
+  if (!id) { box.classList.add('hide'); return; }
+  box.classList.remove('hide'); box.style.display = 'flex';
+  const head = el('div', 'row'); head.append(el('b', 'grow', s.label || id), Object.assign(el('button', 'mini', '✕'), {onclick: () => box.classList.add('hide')}));
+  box.append(head, el('div', 'sec', (s.dev || '') + ' · ' + t('lsel.tile', i + 1)));
+  const btn = (txt, f, cls) => { const b = el('button', cls || '', txt); b.onclick = f; box.append(b); return b; };
+  if (can('playback')) {
+    const inList = pb.chosen.some(c => c.ID === id);
+    btn(inList ? t('lsel.inPb', pb.chosen.length) : t('lsel.addPb', pb.chosen.length), () => {
+      if (pb.chosen.some(c => c.ID === id)) return;
+      if (pb.chosen.length >= 8) return toast(t('lsel.pbFull'), true);
+      pb.chosen.push({ID: id, Label: s.label || id}); toast(t('lsel.added', s.label || '', pb.chosen.length)); selPanel();
+    }, inList ? '' : 'primary').disabled = inList;
+    const ago = (m, k) => btn(t(k), () => {
+      if (!pb.chosen.some(c => c.ID === id)) { if (pb.chosen.length >= 8) pb.chosen.shift(); pb.chosen.push({ID: id, Label: s.label || id}); }
+      const d = new Date(Date.now() - m * 6e4); $('#pdate').value = ymd(d); $('#ptime').value = hms(d);
+      show('pb'); setTimeout(() => $('#bOpen').click(), 300);
+    });
+    ago(1, 'lsel.pb1'); ago(10, 'lsel.pb10');
+    if (pb.chosen.length) btn(t('lsel.goPb', pb.chosen.length), () => show('pb'));
+  }
+  btn('📷 ' + t('lsel.snap'), () => doSnap('live', i));
+  btn((lvx.audio === i ? '🔊 ' : '🔇 ') + t('lsel.audio'), () => { $('#bAudio').click(); setTimeout(selPanel, 300); });
+  btn(t('live.zoom'), () => toggleZoom(i));
+}
 // ---------- STREAM CHOICE (remembered per PC) ----------
 for (const [id, key] of [['lStream', 'nvr.liveStream'], ['pStream', 'nvr.pbStream']]) {
   try { const v = localStorage.getItem(key); if (v) $('#' + id).value = v; } catch (e) {}
