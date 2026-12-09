@@ -118,3 +118,28 @@ func TestPCClockSkew(t *testing.T) {
 		t.Fatal("too few devices")
 	}
 }
+
+func TestMotionOnlyNoRecordingIsWarn(t *testing.T) {
+	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	r := &Report{Policy: DefaultPolicy(), Devices: []DeviceRow{{Name: "n", Health: provider.DeviceHealth{Reachable: true}}}}
+	old := provider.CameraHealth{Checked: true, Oldest: now.AddDate(0, 0, -40), Recorded24h: 0}
+	r.Cameras = []CameraRow{
+		{Name: "motion", Device: "n", Online: true, Health: old, RecMode: provider.ModeEvent},
+		{Name: "cont", Device: "n", Online: true, Health: old, RecMode: provider.ModeContinuous},
+		{Name: "off", Device: "n", Online: true, Health: old, RecMode: provider.ModeOff},
+		{Name: "partial-motion", Device: "n", Online: true, Health: provider.CameraHealth{Checked: true, Oldest: now.AddDate(0, 0, -40), Recorded24h: 3 * time.Hour}, RecMode: provider.ModeEvent},
+	}
+	Evaluate(r, nil, now)
+	got := map[string]string{}
+	for _, f := range r.Findings {
+		if f.Camera != "" {
+			got[f.Camera] = f.Code + "/" + string(f.Severity)
+		}
+	}
+	if got["motion"] != "camera.noMotion24h/warn" || got["cont"] != "camera.noRecording24h/critical" || got["off"] != "camera.recDisabled/critical" {
+		t.Fatalf("%v", got)
+	}
+	if _, bad := got["partial-motion"]; bad || r.Summary["recPartial"] != 0 {
+		t.Fatalf("3h of motion is not 'partial': %v %v", got, r.Summary)
+	}
+}

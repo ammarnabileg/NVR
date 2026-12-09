@@ -166,6 +166,8 @@ var findingNames = map[string][2]string{
 	"disk.fault":            {"هارد تالف أو به مشكلة", "Disk fault"},
 	"disk.none":             {"لا يوجد هارد", "No disk"},
 	"clock.drift":           {"توقيت الجهاز منحرف", "Device clock drift"},
+	"camera.noMotion24h":    {"لا تسجيل حركة آخر 24 ساعة (قد يكون طبيعيًا)", "No motion recorded in 24h (may be normal)"},
+	"camera.recDisabled":    {"التسجيل معطّل أو لا يوجد جدول تسجيل", "Recording disabled or no schedule"},
 	"clock.pc":              {"ساعة هذا الكمبيوتر أو كل الأجهزة بدون NTP (فرق موحّد)", "This PC clock is off, or no device uses NTP (same offset on all)"},
 	"camera.neverRecorded":  {"لا يوجد أي تسجيل لهذه القناة (غير مستخدمة أو التسجيل غير مضبوط)", "No recording at all on this channel"},
 	"firmware.old":          {"Firmware قديم", "Old firmware"},

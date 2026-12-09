@@ -54,6 +54,15 @@ type CameraRow struct {
 	Health                    provider.CameraHealth
 	RetentionDays             float64 `json:"retentionDays"`
 	Error                     string  `json:"error,omitempty"`
+	// RecMode as configured on the NVR (continuous / event / mixed / off /
+	// none, "" = unknown). A motion-only camera with nothing in 24h may be
+	// perfectly normal (closed store room at night).
+	RecMode provider.RecMode `json:"recMode,omitempty"`
+}
+
+// eventDriven: recording only on motion/alarm (fully or part of the day).
+func (c CameraRow) eventDriven() bool {
+	return c.RecMode == provider.ModeEvent || c.RecMode == provider.ModeMixed
 }
 
 type Policy struct {
@@ -166,9 +175,15 @@ func Evaluate(r *Report, dups []catalog.DupGroup, now time.Time) {
 			add(High, "camera.offline", c.Device, c.Name, c.ID, "")
 		case !h.Checked:
 			add(Warn, "camera.unchecked", c.Device, c.Name, c.ID, c.Error)
+		case c.RecMode == provider.ModeOff || c.RecMode == provider.ModeNone:
+			add(Critical, "camera.recDisabled", c.Device, c.Name, c.ID, string(c.RecMode))
 		case h.Recorded24h == 0 && h.Oldest.IsZero() && h.Err == nil:
 			// nothing at all on the disks: unused channel or recording never configured
 			add(High, "camera.neverRecorded", c.Device, c.Name, c.ID, "")
+		case h.Recorded24h == 0 && c.eventDriven():
+			// motion-only: no motion for a day can be normal; still worth a look
+			// (covered lens, camera turned to a wall, broken motion detection)
+			add(Warn, "camera.noMotion24h", c.Device, c.Name, c.ID, "")
 		case h.Recorded24h == 0:
 			add(Critical, "camera.noRecording24h", c.Device, c.Name, c.ID, "")
 		}
@@ -224,7 +239,7 @@ func Evaluate(r *Report, dups []catalog.DupGroup, now time.Time) {
 			dr.Online++
 			dr.NoRec++
 			r.Summary["recNone"]++
-		case c.Health.Checked && c.Health.Recorded24h < PartialBelow:
+		case c.Health.Checked && c.Health.Recorded24h < PartialBelow && !c.eventDriven():
 			dr.Online++
 			dr.Partial++
 			r.Summary["recPartial"]++
@@ -358,6 +373,13 @@ func Run(ctx context.Context, cat *catalog.Service, pol Policy, prog Progress) (
 						}
 					}
 					rows[i].Health = h
+					if sm, ok := p.(provider.ScheduleManager); ok && h.Checked {
+						one, cancel := context.WithTimeout(ctx, time.Minute)
+						if sc, err := sm.RecordingSchedule(one, cfg, c.Channel()); err == nil {
+							rows[i].RecMode = sc.Mode
+						}
+						cancel()
+					}
 					if h.Err != nil {
 						rows[i].Error = h.Err.Error()
 					}
