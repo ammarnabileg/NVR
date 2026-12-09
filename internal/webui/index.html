@@ -304,6 +304,7 @@ header{background:linear-gradient(180deg,#0b1a2e,#081424)}
   <aside>
     <div class="row"><button class="primary grow" id="bAddDev" data-i="dev.add"></button></div>
     <button id="bDups" data-i="dup.btn"></button>
+    <button id="bModels" data-i="mdl.btn"></button>
     <div class="sec" data-i="dev.list"></div>
     <div class="list grow" id="dlist"></div>
   </aside>
@@ -403,6 +404,8 @@ const I18N = {
     'bk.confirmQ': 'استرجاع هذه النسخة؟', 'bk.restore': 'استرجاع', 'bk.staged': 'النسخة جاهزة', 'bk.restart': 'أغلق البرنامج وافتحه من جديد لتطبيق النسخة. حتى ذلك الحين يعمل البرنامج بالبيانات الحالية.',
     'lv.audio': 'صوت الكاميرا المحددة (كاميرا واحدة في كل مرة)', 'lv.vol': 'مستوى الصوت', 'lv.dzIn': 'تكبير رقمي للكاميرا المحددة', 'lv.dzOut': 'تصغير رقمي', 'lv.full': 'ملء الشاشة (F11، الخروج Esc)',
     'lv.audioHint': 'إن لم تسمع شيئًا: الصوت غير مفعّل على الكاميرا (Video/Audio ← Stream Type: Video&Audio)',
+    'mdl.btn': 'موديلات الكاميرات', 'mdl.title': 'موديلات الكاميرات ({0})', 'mdl.model': 'الموديل', 'mdl.count': 'العدد', 'mdl.devices': 'الأجهزة', 'mdl.ptz': 'PTZ',
+    'mdl.hint': 'علّم على الموديل الـPTZ. كل الكاميرات بهذا الموديل ستظهر بعلامة PTZ وفي فلتر «PTZ فقط».', 'mdl.byName': 'معروف أنه PTZ من اسم الموديل', 'mdl.unknown': '(الجهاز لم يرسل الموديل)',
     'nav.events': 'التنبيهات', 'ev.today': 'أحداث آخر 24 ساعة', 'ev.sev.critical': 'حرجة', 'ev.sev.medium': 'متوسطة', 'ev.sev.info': 'معلوماتية',
     'ev.st.new': 'غير معالجة', 'ev.st.progress': 'تحت المتابعة', 'ev.st.closed': 'مغلقة', 'ev.filters': 'عوامل التصفية', 'ev.period': 'الفترة', 'ev.h24': 'آخر 24 ساعة', 'ev.d7': 'آخر 7 أيام', 'ev.d30': 'آخر 30 يومًا', 'ev.all': 'الكل',
     'ev.type': 'النوع', 'ev.source': 'المصدر', 'ev.assignee': 'المكلّف', 'ev.hideMotion': 'إخفاء أحداث الحركة', 'ev.searchPh': 'بحث في الأحداث (كاميرا، جهاز، وصف)',
@@ -526,6 +529,8 @@ const I18N = {
     'bk.confirmQ': 'Restore this backup?', 'bk.restore': 'Restore', 'bk.staged': 'Backup ready', 'bk.restart': 'Close and reopen the app to apply it. Until then the app keeps using the current data.',
     'lv.audio': 'Sound of the selected camera (one at a time)', 'lv.vol': 'Volume', 'lv.dzIn': 'Digital zoom in (selected camera)', 'lv.dzOut': 'Digital zoom out', 'lv.full': 'Full screen (F11, Esc to exit)',
     'lv.audioHint': 'No sound? Audio is off on the camera (Video/Audio → Stream Type: Video&Audio)',
+    'mdl.btn': 'Camera models', 'mdl.title': 'Camera models ({0})', 'mdl.model': 'Model', 'mdl.count': 'Cameras', 'mdl.devices': 'Devices', 'mdl.ptz': 'PTZ',
+    'mdl.hint': 'Tick the PTZ models. Every camera of that model gets the PTZ badge and shows under “PTZ only”.', 'mdl.byName': 'Known PTZ from the model name', 'mdl.unknown': '(model not reported by the NVR)',
     'nav.events': 'Events', 'ev.today': 'Events, last 24h', 'ev.sev.critical': 'Critical', 'ev.sev.medium': 'Medium', 'ev.sev.info': 'Info',
     'ev.st.new': 'Unhandled', 'ev.st.progress': 'In progress', 'ev.st.closed': 'Closed', 'ev.filters': 'Filters', 'ev.period': 'Period', 'ev.h24': 'Last 24 hours', 'ev.d7': 'Last 7 days', 'ev.d30': 'Last 30 days', 'ev.all': 'All',
     'ev.type': 'Type', 'ev.source': 'Source', 'ev.assignee': 'Assignee', 'ev.hideMotion': 'Hide motion events', 'ev.searchPh': 'Search events (camera, device, description)',
@@ -1513,6 +1518,26 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape' && fs) setFs(false);
 });
 document.querySelectorAll('[data-t]').forEach(b => b.title = t(b.dataset.t));
+// ---------- CAMERA MODELS (mark PTZ models) ----------
+$('#bModels').onclick = async () => {
+  let rows; try { rows = await api('models'); } catch (e) { return fail(e); }
+  const box = el('div'); box.style.cssText = 'max-height:60vh;overflow:auto;min-width:560px';
+  box.append(el('div', 'sec', t('mdl.hint')));
+  const tb = el('table'); tb.innerHTML = '<thead><tr><th></th><th></th><th></th><th></th></tr></thead>';
+  ['mdl.model', 'mdl.count', 'mdl.devices', 'mdl.ptz'].forEach((k, i) => tb.querySelectorAll('th')[i].textContent = t(k));
+  const body = el('tbody'); tb.append(body);
+  for (const r of rows) {
+    const tr = el('tr'); const cb = el('input'); cb.type = 'checkbox'; cb.style.width = 'auto'; cb.checked = r.PTZ; cb.disabled = r.ByName || !r.Model;
+    cb.title = r.ByName ? t('mdl.byName') : '';
+    cb.onchange = () => api('setPTZModel', {Model: r.Model, PTZ: cb.checked}).catch(fail);
+    const m = el('td', null, r.Model || t('mdl.unknown')); m.style.direction = 'ltr';
+    tr.append(m, el('td', null, String(r.Count)), el('td', 'sec', r.Devices.join(', ')), Object.assign(el('td'), {}));
+    tr.lastChild.append(cb); body.append(tr);
+  }
+  box.append(tb);
+  await modal(t('mdl.title', rows.length), box, [[t('ok'), true, true]]);
+  devCams();
+};
 // ---------- STREAM CHOICE (remembered per PC) ----------
 for (const [id, key] of [['lStream', 'nvr.liveStream'], ['pStream', 'nvr.pbStream']]) {
   try { const v = localStorage.getItem(key); if (v) $('#' + id).value = v; } catch (e) {}

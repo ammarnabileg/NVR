@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -146,6 +148,7 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 		}
 		var out []*dev
 		idx := map[string]*dev{}
+		marked := a.ptzModels() // read once, not per camera
 		for _, c := range cs {
 			d := idx[c.DeviceID]
 			if d == nil {
@@ -155,10 +158,61 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 			}
 			d.Cams = append(d.Cams, cam{ID: c.ID, Label: c.Label(), Channel: c.ChannelKey, DevName: c.NameFromDev,
 				IP: c.Refs["cam.ip"], Port: c.Refs["cam.port"], Protocol: c.Refs["cam.protocol"], Model: c.Refs["cam.model"],
-				Serial: c.Refs["cam.serial"], Firmware: c.Refs["cam.firmware"], MAC: c.Refs["cam.mac"], PTZ: isPTZModel(c.Refs["cam.model"]),
+				Serial: c.Refs["cam.serial"], Firmware: c.Refs["cam.firmware"], MAC: c.Refs["cam.mac"], PTZ: isPTZModel(c.Refs["cam.model"]) || marked[strings.ToUpper(strings.TrimSpace(c.Refs["cam.model"]))],
 				Online: c.Online, Available: c.Available})
 		}
 		return out, nil
+	case "models": // every camera model across all devices, with counts
+		cs, err := a.Cat.Search("", 0)
+		if err != nil {
+			return nil, err
+		}
+		type row struct {
+			Model               string
+			Count               int
+			Devices             []string
+			PTZ, Marked, ByName bool
+		}
+		idx := map[string]*row{}
+		var out []*row
+		marked := a.ptzModels()
+		for _, c := range cs {
+			if !c.Available {
+				continue
+			}
+			m := strings.TrimSpace(c.Refs["cam.model"])
+			r := idx[m]
+			if r == nil {
+				r = &row{Model: m, ByName: isPTZModel(m), Marked: marked[strings.ToUpper(m)]}
+				r.PTZ = r.ByName || r.Marked
+				idx[m] = r
+				out = append(out, r)
+			}
+			r.Count++
+			if !slices.Contains(r.Devices, c.DeviceName) {
+				r.Devices = append(r.Devices, c.DeviceName)
+			}
+		}
+		sort.Slice(out, func(i, j int) bool { return out[i].Count > out[j].Count })
+		return out, nil
+	case "setPTZModel":
+		var in struct {
+			Model string
+			PTZ   bool
+		}
+		_ = json.Unmarshal(raw, &in)
+		m := a.ptzModels()
+		k := strings.ToUpper(strings.TrimSpace(in.Model))
+		if k == "" {
+			return nil, nil
+		}
+		if in.PTZ {
+			m[k] = true
+		} else {
+			delete(m, k)
+		}
+		b, _ := json.Marshal(m)
+		return nil, a.HealthStore.SetSetting("ptz.models", string(b))
 	case "duplicates":
 		gs, err := a.Cat.Duplicates()
 		if err != nil {
@@ -763,4 +817,14 @@ func (ls *liveState) audio(idx int, on bool, vol int) error {
 		}
 	}
 	return err
+}
+
+// ptzModels: models the operator marked as PTZ (rebranded cameras are not
+// recognisable by name).
+func (a *App) ptzModels() map[string]bool {
+	m := map[string]bool{}
+	if a.HealthStore != nil {
+		_ = json.Unmarshal([]byte(a.HealthStore.Setting("ptz.models", "{}")), &m)
+	}
+	return m
 }
