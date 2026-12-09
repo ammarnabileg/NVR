@@ -56,5 +56,13 @@ type Player interface {
 	Close() error
 }
 
+// Controls is optional (type-assert): per-tile audio and digital zoom.
+type Controls interface {
+	// SetAudio turns the stream's audio track on/off; volume 0..100.
+	SetAudio(on bool, volume int) error
+	// SetDigitalZoom: zoom >= 1 (1 = off); panX/panY in -0.5..0.5 of the frame.
+	SetDigitalZoom(zoom, panX, panY float64) error
+}
+
 // Factory creates a player bound to a native window handle (HWND on Windows).
 type Factory func(window uintptr) (Player, error)

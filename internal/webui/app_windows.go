@@ -62,6 +62,7 @@ type App struct {
 	user   *auth.User // nil = logged out
 
 	lastLiveAudit string
+	fsSaved       int32 // window style before full screen (UI thread only)
 }
 
 // RuntimeAvailable reports whether the Edge WebView2 runtime is installed.
@@ -256,5 +257,34 @@ func (a *App) watchdog(stop chan struct{}) {
 		case <-stop:
 			return
 		}
+	}
+}
+
+// setFullscreen switches the main window between a borderless window covering
+// its monitor and the normal maximized window. Must run on the UI thread.
+// The video popups follow the page layout, so they resize with it.
+func (a *App) setFullscreen(on bool) {
+	h := win.HWND(uintptr(a.w.Window()))
+	style := win.GetWindowLong(h, win.GWL_STYLE)
+	if on {
+		if a.fsSaved == 0 {
+			a.fsSaved = style
+		}
+		mon := win.MonitorFromWindow(h, win.MONITOR_DEFAULTTONEAREST)
+		var mi win.MONITORINFO
+		mi.CbSize = uint32(unsafe.Sizeof(mi))
+		if !win.GetMonitorInfo(mon, &mi) {
+			return
+		}
+		win.SetWindowLong(h, win.GWL_STYLE, style&^(win.WS_CAPTION|win.WS_THICKFRAME))
+		r := mi.RcMonitor
+		win.SetWindowPos(h, win.HWND_TOP, r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top, win.SWP_FRAMECHANGED|win.SWP_NOOWNERZORDER)
+		return
+	}
+	if a.fsSaved != 0 {
+		win.SetWindowLong(h, win.GWL_STYLE, a.fsSaved)
+		a.fsSaved = 0
+		win.SetWindowPos(h, 0, 0, 0, 0, 0, win.SWP_FRAMECHANGED|win.SWP_NOMOVE|win.SWP_NOSIZE|win.SWP_NOZORDER|win.SWP_NOOWNERZORDER)
+		win.ShowWindow(h, win.SW_MAXIMIZE)
 	}
 }

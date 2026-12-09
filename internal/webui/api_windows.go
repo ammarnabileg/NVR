@@ -316,6 +316,29 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 		a.live.close()
 		a.live = newLiveState(a)
 		return nil, nil
+	case "live.audio": // one tile at a time has sound
+		var in struct {
+			Idx    int
+			On     bool
+			Volume int
+		}
+		_ = json.Unmarshal(raw, &in)
+		return nil, a.live.audio(in.Idx, in.On, in.Volume)
+	case "live.dzoom":
+		var in struct {
+			Idx        int
+			Zoom, X, Y float64
+		}
+		_ = json.Unmarshal(raw, &in)
+		if c, ok := a.tilePlayer(fmt.Sprintf("live:%d", in.Idx)).(media.Controls); ok {
+			return nil, c.SetDigitalZoom(in.Zoom, in.X, in.Y)
+		}
+		return nil, nil
+	case "window.fullscreen":
+		var in struct{ On bool }
+		_ = json.Unmarshal(raw, &in)
+		a.onUI(func() { a.setFullscreen(in.On) })
+		return nil, nil
 	case "video.hidden":
 		var in struct{ Hidden bool }
 		_ = json.Unmarshal(raw, &in)
@@ -710,4 +733,34 @@ func isPTZModel(m string) bool {
 	m = strings.ToUpper(strings.TrimSpace(m))
 	m = strings.TrimPrefix(m, "I")
 	return strings.HasPrefix(m, "DS-2DE") || strings.HasPrefix(m, "DS-2DF") || strings.HasPrefix(m, "DS-2DY")
+}
+
+func (a *App) tilePlayer(key string) media.Player {
+	w := a.video.lookup(key)
+	if w == nil {
+		return nil
+	}
+	a.video.mu.Lock()
+	defer a.video.mu.Unlock()
+	return w.player
+}
+
+func (ls *liveState) audio(idx int, on bool, vol int) error {
+	ls.mu.Lock()
+	var keys []int
+	for i := range ls.bound {
+		keys = append(keys, i)
+	}
+	ls.mu.Unlock()
+	var err error
+	for _, i := range keys {
+		c, ok := ls.a.tilePlayer(fmt.Sprintf("live:%d", i)).(media.Controls)
+		if !ok {
+			continue
+		}
+		if e := c.SetAudio(on && i == idx, vol); e != nil && i == idx {
+			err = e
+		}
+	}
+	return err
 }

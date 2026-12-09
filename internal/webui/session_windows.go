@@ -50,7 +50,7 @@ var authMessages = map[error][2]string{
 var methodPerm = map[string]auth.Perm{
 	"init": auth.PermLive, "tree": auth.PermLive, "groups": auth.PermLive,
 	"live.apply": auth.PermLive, "live.rects": auth.PermLive, "live.state": auth.PermLive,
-	"live.leave": auth.PermLive, "video.hidden": auth.PermLive,
+	"live.leave": auth.PermLive, "video.hidden": auth.PermLive, "live.audio": auth.PermLive, "live.dzoom": auth.PermLive, "window.fullscreen": auth.PermLive,
 	"saveGroup": auth.PermLayouts, "saveLayout": auth.PermLayouts, "renameCamera": auth.PermLayouts,
 	"pb.open": auth.PermPlayback, "pb.rects": auth.PermPlayback, "pb.state": auth.PermPlayback,
 	"pb.seek": auth.PermPlayback, "pb.play": auth.PermPlayback, "pb.pause": auth.PermPlayback, "pb.leave": auth.PermPlayback,

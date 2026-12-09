@@ -9,6 +9,7 @@ package media
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -241,6 +242,40 @@ func (m *mpv) SetPause(p bool) error {
 		v = "yes"
 	}
 	return m.setProp("pause", v)
+}
+
+func (m *mpv) SetAudio(on bool, volume int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.h == 0 {
+		return nil
+	}
+	if !on {
+		return m.setProp("aid", "no")
+	}
+	volume = max(0, min(100, volume))
+	_ = m.setProp("volume", strconv.Itoa(volume))
+	_ = m.setProp("mute", "no")
+	return m.setProp("aid", "auto")
+}
+
+func (m *mpv) SetDigitalZoom(zoom, panX, panY float64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.h == 0 {
+		return nil
+	}
+	if zoom < 1 {
+		zoom = 1
+	}
+	zoom = min(zoom, 8)
+	lim := 0.5 - 0.5/zoom // keep the visible window inside the picture
+	panX, panY = max(-lim, min(lim, panX)), max(-lim, min(lim, panY))
+	// mpv: video-zoom is log2; video-pan moves the picture by a fraction of
+	// the scaled (zoomed) video size, so centring on point p means -p
+	_ = m.setProp("video-pan-x", strconv.FormatFloat(-panX, 'f', 4, 64))
+	_ = m.setProp("video-pan-y", strconv.FormatFloat(-panY, 'f', 4, 64))
+	return m.setProp("video-zoom", strconv.FormatFloat(math.Log2(zoom), 'f', 4, 64))
 }
 
 func (m *mpv) Stop() error {
