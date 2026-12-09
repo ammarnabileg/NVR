@@ -87,6 +87,7 @@ pre{margin:0;white-space:pre-wrap;direction:ltr;text-align:left;font-family:Cons
 .sev{font-weight:700}.sev.critical{color:var(--bad)}.sev.high{color:#ffa35c}.sev.warn{color:var(--warn)}.sev.info{color:var(--dim)}
 .mini.on{background:var(--accentBg);border-color:var(--accent)}
 .panel{background:linear-gradient(180deg,rgba(15,35,62,.85),rgba(9,22,40,.9));border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 0 0 1px rgba(53,167,255,.06) inset,0 8px 24px rgba(0,0,0,.25)}
+.ptzb{background:#35a7ff22;color:var(--accent);border:1px solid #35a7ff66;border-radius:4px;font-size:10px;padding:0 5px;font-weight:700}
 .badge{position:absolute;top:-4px;inset-inline-end:-6px;background:var(--bad);color:#fff;border-radius:9px;font-size:10px;padding:1px 5px;font-weight:700}
 .kv{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:5px 0}.kv b{font-weight:500;text-align:end}
 .note{font-size:12px;color:var(--muted);border-inline-start:2px solid var(--line2);padding-inline-start:8px}
@@ -317,8 +318,9 @@ header{background:linear-gradient(180deg,#0b1a2e,#081424)}
       <button id="bRecStop" data-i="dev.recStop"></button>
       <button id="bRename" data-i="dev.rename"></button>
       <button id="bGroupSel" data-i="dev.group"></button>
+      <label class="row" style="gap:6px"><input type="checkbox" id="dPtzOnly" style="width:auto"><span data-i="dev.ptzOnly"></span></label>
     </div>
-    <div class="scroll grow"><table><thead><tr><th style="width:30px"></th><th data-i="col.camera"></th><th data-i="col.nvrName"></th><th data-i="col.channel"></th><th data-i="col.ip"></th><th data-i="col.status"></th><th data-i="col.rec"></th><th data-i="col.mode"></th></tr></thead><tbody id="dcams"></tbody></table></div>
+    <div class="scroll grow"><table><thead><tr><th style="width:30px"></th><th data-i="col.camera"></th><th data-i="col.nvrName"></th><th data-i="col.channel"></th><th data-i="col.ip"></th><th data-i="col.model"></th><th data-i="col.serial"></th><th data-i="col.status"></th><th data-i="col.rec"></th><th data-i="col.mode"></th></tr></thead><tbody id="dcams"></tbody></table></div>
   </main>
 </section>
 
@@ -380,6 +382,7 @@ const I18N = {
     search: 'بحث', 'search.ph': 'كاميرا، جهاز أو مجموعة', 'live.groups': 'المجموعات والتوزيعات المحفوظة',
     'live.treeHint': 'الأجهزة — «الكل» يعرض كل كاميرات الجهاز. اسحب كاميرا إلى أي مربع، واسحب شريط أي مربع لنقله أو تبديله', 'live.layout': 'التوزيع',
     'live.clear': 'تفريغ المربع', 'live.zoom': 'تكبير المربع', 'live.saveLayout': 'حفظ التوزيع', 'live.saveGroup': 'حفظ كمجموعة',
+    'col.model': 'الموديل', 'col.serial': 'الرقم التسلسلي', 'dev.ptzOnly': 'PTZ فقط',
     'stream.lbl': 'جودة البث', 'stream.auto': 'تلقائي (فرعي، رئيسي عند التكبير)', 'stream.sub': 'فرعي Sub', 'stream.main': 'رئيسي Main', 'stream.subPb': 'فرعي Sub (يتطلب تسجيل البث الفرعي على الجهاز)',
     'stream.mainWarn': 'البث الرئيسي لأكثر من 16 كاميرا يحتاج كرت شاشة قوي؛ بدونه سيتقطع الفيديو ويرتفع المعالج',
     'nav.events': 'التنبيهات', 'ev.today': 'أحداث آخر 24 ساعة', 'ev.sev.critical': 'حرجة', 'ev.sev.medium': 'متوسطة', 'ev.sev.info': 'معلوماتية',
@@ -494,6 +497,7 @@ const I18N = {
     search: 'Search', 'search.ph': 'Camera, device or group', 'live.groups': 'Groups and saved layouts',
     'live.treeHint': 'Devices — “All” shows every camera of a device. Drag a camera onto any tile; drag a tile’s title bar to move or swap it', 'live.layout': 'Layout',
     'live.clear': 'Clear tile', 'live.zoom': 'Zoom tile', 'live.saveLayout': 'Save layout', 'live.saveGroup': 'Save as group',
+    'col.model': 'Model', 'col.serial': 'Serial number', 'dev.ptzOnly': 'PTZ only',
     'stream.lbl': 'Stream', 'stream.auto': 'Auto (sub, main when enlarged)', 'stream.sub': 'Sub stream', 'stream.main': 'Main stream', 'stream.subPb': 'Sub stream (needs dual-stream recording on the NVR)',
     'stream.mainWarn': 'Main stream on more than 16 cameras needs a strong GPU; without one video will stutter and CPU will max out',
     'nav.events': 'Events', 'ev.today': 'Events, last 24h', 'ev.sev.critical': 'Critical', 'ev.sev.medium': 'Medium', 'ev.sev.info': 'Info',
@@ -1130,13 +1134,17 @@ async function devCams() {
   const tb = $('#dcams'); tb.textContent = ''; if (!dv.sel) return;
   let devs; try { devs = await api('tree', {q: dv.q}); } catch (e) { return; }
   const d = (devs || []).find(x => x.ID === dv.sel.id); dv.cams = d ? d.Cams : [];
+  const ptzOnly = $('#dPtzOnly').checked;
   for (const c of dv.cams) {
+    if (ptzOnly && !c.PTZ) continue;
     const tr = el('tr'); const cb = el('input'); cb.type = 'checkbox'; cb.dataset.id = c.ID; cb.onclick = e => e.stopPropagation();
     const td0 = el('td'); td0.appendChild(cb);
     const ip = el('td'); ip.style.direction = 'ltr'; ip.textContent = c.IP ? c.IP + (c.Port ? ':' + c.Port : '') : '—'; ip.title = [c.Protocol, c.Model].filter(Boolean).join(' · ');
+    const mdl = el('td'); mdl.style.direction = 'ltr'; mdl.textContent = c.Model || '—'; if (c.PTZ) mdl.append(' ', el('span', 'ptzb', 'PTZ')); mdl.title = c.Firmware || '';
+    const ser = el('td', 'sec'); ser.style.direction = 'ltr'; ser.textContent = c.Serial || '—'; ser.title = c.MAC ? 'MAC ' + c.MAC : '';
     const rec = el('td'); rec.dataset.rec = c.ID; paintRec(rec, dv.rec[c.ID]);
     const md = el('td'); md.dataset.mode = c.ID; paintMode(md, dv.sched[c.ID]);
-    tr.append(td0, el('td', null, c.Label), el('td', 'sec', c.DevName || ''), el('td', null, c.Channel), ip, el('td', null, !c.Available ? t('cam.gone') : c.Online ? t('cam.ok') : t('cam.off')), rec, md);
+    tr.append(td0, el('td', null, c.Label), el('td', 'sec', c.DevName || ''), el('td', null, c.Channel), ip, mdl, ser, el('td', null, !c.Available ? t('cam.gone') : c.Online ? t('cam.ok') : t('cam.off')), rec, md);
     tr.onclick = () => { tb.querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); tr.classList.add('sel'); dv.cur = c; };
     tb.appendChild(tr);
   }
@@ -1418,6 +1426,7 @@ async function perfTick() {
 
 $('#sRefresh').onclick = storLoad;
 
+$('#dPtzOnly').onchange = devCams;
 // ---------- STREAM CHOICE (remembered per PC) ----------
 for (const [id, key] of [['lStream', 'nvr.liveStream'], ['pStream', 'nvr.pbStream']]) {
   try { const v = localStorage.getItem(key); if (v) $('#' + id).value = v; } catch (e) {}

@@ -136,6 +136,8 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 		type cam struct {
 			ID, Label, Channel, DevName string
 			IP, Port, Protocol, Model   string
+			Serial, Firmware, MAC       string
+			PTZ                         bool // judged from the model name only
 			Online, Available           bool
 		}
 		type dev struct {
@@ -153,6 +155,7 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 			}
 			d.Cams = append(d.Cams, cam{ID: c.ID, Label: c.Label(), Channel: c.ChannelKey, DevName: c.NameFromDev,
 				IP: c.Refs["cam.ip"], Port: c.Refs["cam.port"], Protocol: c.Refs["cam.protocol"], Model: c.Refs["cam.model"],
+				Serial: c.Refs["cam.serial"], Firmware: c.Refs["cam.firmware"], MAC: c.Refs["cam.mac"], PTZ: isPTZModel(c.Refs["cam.model"]),
 				Online: c.Online, Available: c.Available})
 		}
 		return out, nil
@@ -697,4 +700,14 @@ func (a *App) videoPlayer(key string) (media.Player, error) {
 		return nil, err
 	}
 	return a.video.attach(w)
+}
+
+// isPTZModel: Hikvision PTZ / speed-dome families are DS-2DE, DS-2DF, DS-2DY
+// (and their "iDS-2D" AI variants). Model name only: the camera's own PTZ
+// capability is not queried, so a fixed camera can never be flagged by this
+// but an unusual PTZ model could be missed.
+func isPTZModel(m string) bool {
+	m = strings.ToUpper(strings.TrimSpace(m))
+	m = strings.TrimPrefix(m, "I")
+	return strings.HasPrefix(m, "DS-2DE") || strings.HasPrefix(m, "DS-2DF") || strings.HasPrefix(m, "DS-2DY")
 }
