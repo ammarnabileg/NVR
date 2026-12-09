@@ -290,13 +290,17 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 	// ---- live ----
 	case "live.apply":
 		var in struct {
-			Grid  int
-			Cells map[int]string
-			Zoom  int
+			Grid   int
+			Cells  map[int]string
+			Zoom   int
+			Stream string // auto | main | sub
 		}
 		if err := json.Unmarshal(raw, &in); err != nil {
 			return nil, err
 		}
+		a.live.mu.Lock()
+		a.live.stream = in.Stream
+		a.live.mu.Unlock()
 		return nil, a.live.apply(in.Grid, in.Cells, in.Zoom)
 	case "live.rects":
 		var in struct{ Rects []rect }
@@ -320,11 +324,12 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 		var in struct {
 			Cams       []string
 			Date, Time string
+			Stream     string // main (default) | sub
 		}
 		if err := json.Unmarshal(raw, &in); err != nil {
 			return nil, err
 		}
-		return a.pbOpen(in.Cams, in.Date, in.Time)
+		return a.pbOpen(in.Cams, in.Date, in.Time, in.Stream == "sub")
 	case "pb.rects":
 		var in struct{ Rects []rect }
 		_ = json.Unmarshal(raw, &in)
@@ -406,6 +411,9 @@ type liveState struct {
 	tiles map[int]*tileInfo
 	bound map[int]bool
 	grid  int
+	// stream: "main", "sub", or ""/"auto" = sub in the grid, main when a
+	// tile is enlarged (64 main streams would overload a PC without GPU)
+	stream string
 }
 
 func newLiveState(a *App) *liveState {
@@ -479,8 +487,11 @@ func (ls *liveState) apply(grid int, cells map[int]string, zoom int) error {
 			ls.bound[i] = true
 			ls.mu.Unlock()
 		}
+		ls.mu.Lock()
+		mode := ls.stream
+		ls.mu.Unlock()
 		q := provider.SubStream
-		if zoom == i {
+		if mode == "main" || (mode != "sub" && zoom == i) {
 			q = provider.MainStream
 		}
 		ls.mgr.Assign(i, cam, q)
@@ -569,7 +580,7 @@ func (a *App) pbClose() {
 	}
 }
 
-func (a *App) pbOpen(ids []string, date, clock string) (any, error) {
+func (a *App) pbOpen(ids []string, date, clock string, sub bool) (any, error) {
 	if a.MediaErr != nil {
 		return nil, a.MediaErr
 	}
@@ -608,7 +619,22 @@ func (a *App) pbOpen(ids []string, date, clock string) (any, error) {
 		cams = append(cams, c)
 		specs = append(specs, playback.LaneSpec{CameraID: id, Player: p})
 	}
-	pb := playback.New(a.Resolve, a.Diag, playback.Options{Logf: logf})
+	resolve := a.Resolve
+	if sub {
+		resolve = func(id string) (live.Target, error) {
+			t, err := a.Resolve(id)
+			if err == nil {
+				refs := make(map[string]string, len(t.Channel.Refs)+1)
+				for k, v := range t.Channel.Refs {
+					refs[k] = v
+				}
+				refs[provider.RefPlaybackQuality] = "sub"
+				t.Channel.Refs = refs
+			}
+			return t, err
+		}
+	}
+	pb := playback.New(resolve, a.Diag, playback.Options{Logf: logf})
 	a.mu.Lock()
 	a.pb, a.pbCams = pb, cams
 	a.mu.Unlock()

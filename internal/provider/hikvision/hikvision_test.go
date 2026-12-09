@@ -148,3 +148,18 @@ func TestRTSPURLsRedacted(t *testing.T) {
 		t.Fatal(pb.Stream().Redacted)
 	}
 }
+
+func TestPlaybackSubTrack(t *testing.T) {
+	cfg := provider.DeviceConfig{Host: "10.0.0.5", RTSPPort: 554, Username: "u", Password: "p", Clock: provider.ClockConfig{FixedOffset: 3 * time.Hour}}
+	ch := provider.Channel{Key: "ip:1", Refs: map[string]string{RefTrack: "101", RefMainStream: "101", RefSubStream: "102"}}
+	at := time.Date(2026, 12, 9, 7, 0, 0, 0, time.UTC)
+	pb, err := New().OpenPlayback(context.Background(), cfg, ch, at)
+	if err != nil || !strings.Contains(pb.Stream().Redacted, "/tracks/101?") {
+		t.Fatal(err, pb.Stream().Redacted)
+	}
+	ch.Refs[provider.RefPlaybackQuality] = "sub"
+	pb, _ = New().OpenPlayback(context.Background(), cfg, ch, at)
+	if !strings.Contains(pb.Stream().Redacted, "/tracks/102?") {
+		t.Fatal(pb.Stream().Redacted)
+	}
+}

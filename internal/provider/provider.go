@@ -104,6 +104,12 @@ type Stream struct {
 	StartUTC time.Time
 }
 
+// RefPlaybackQuality in Channel.Refs asks a connector to play back the
+// sub-stream recording ("sub") instead of the main one. Only works when the
+// NVR records the sub stream too (dual-stream recording); connectors that
+// cannot do it ignore it. Search always uses the main recording.
+const RefPlaybackQuality = "pb.quality"
+
 // Segment is a recorded span in UTC, [Start, End).
 type Segment struct {
 	Start, End time.Time

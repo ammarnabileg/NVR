@@ -358,7 +358,12 @@ func (b *playback) SeekTo(ctx context.Context, t time.Time) (provider.Stream, er
 	clk := b.p.clock(ctx, b.cfg, newClient(b.cfg))
 	q := url.Values{}
 	q.Set("starttime", clk.rtsp(t))
-	s := b.p.rtspURL(b.cfg, "/Streaming/tracks/"+b.ch.Refs[RefTrack], q)
+	track := b.ch.Refs[RefTrack]
+	if b.ch.Refs[provider.RefPlaybackQuality] == "sub" && b.ch.Refs[RefSubStream] != "" {
+		// sub-stream recording track (e.g. 102); exists only with dual-stream recording
+		track = b.ch.Refs[RefSubStream]
+	}
+	s := b.p.rtspURL(b.cfg, "/Streaming/tracks/"+track, q)
 	s.StartUTC = t.UTC()
 	b.cur = s
 	return s, nil
