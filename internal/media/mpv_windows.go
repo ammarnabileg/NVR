@@ -278,6 +278,17 @@ func (m *mpv) SetDigitalZoom(zoom, panX, panY float64) error {
 	return m.setProp("video-zoom", strconv.FormatFloat(math.Log2(zoom), 'f', 4, 64))
 }
 
+func (m *mpv) Snapshot(path string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.h == 0 {
+		return errors.New("player closed")
+	}
+	_ = m.setProp("screenshot-format", "jpg")
+	_ = m.setProp("screenshot-jpeg-quality", "92")
+	return m.command("screenshot-to-file", path, "video")
+}
+
 func (m *mpv) Stop() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

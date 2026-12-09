@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/ammarnabileg/nvr/internal/backup"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 
@@ -50,7 +51,7 @@ var authMessages = map[error][2]string{
 var methodPerm = map[string]auth.Perm{
 	"init": auth.PermLive, "tree": auth.PermLive, "groups": auth.PermLive,
 	"live.apply": auth.PermLive, "live.rects": auth.PermLive, "live.state": auth.PermLive,
-	"live.leave": auth.PermLive, "video.hidden": auth.PermLive, "live.audio": auth.PermLive, "live.dzoom": auth.PermLive, "window.fullscreen": auth.PermLive,
+	"live.leave": auth.PermLive, "video.hidden": auth.PermLive, "live.audio": auth.PermLive, "snapshot": auth.PermLive, "snapshot.open": auth.PermLive, "live.dzoom": auth.PermLive, "window.fullscreen": auth.PermLive,
 	"saveGroup": auth.PermLayouts, "saveLayout": auth.PermLayouts, "renameCamera": auth.PermLayouts,
 	"pb.open": auth.PermPlayback, "pb.rects": auth.PermPlayback, "pb.state": auth.PermPlayback,
 	"pb.seek": auth.PermPlayback, "pb.play": auth.PermPlayback, "pb.pause": auth.PermPlayback, "pb.leave": auth.PermPlayback,
@@ -188,6 +189,25 @@ func (a *App) dispatch(method string, raw json.RawMessage) (any, error) {
 			return nil, errForbidden
 		}
 		return a.usersMethod(u, method, raw, str)
+	}
+	if method == "snapshot" { // saved pictures are evidence: who, which camera, video time, fingerprint
+		var in struct {
+			Kind string
+			Idx  int
+		}
+		_ = json.Unmarshal(raw, &in)
+		need := auth.PermLive
+		if in.Kind == "pb" {
+			need = auth.PermPlayback
+		}
+		if !u.Role.Can(need) {
+			return nil, errForbidden
+		}
+		rs, err := a.snapshot(in.Kind, in.Idx)
+		for _, r := range rs {
+			_ = a.Auth.Audit(u.Username, "snapshot."+in.Kind, fmt.Sprintf("%s @ %s → %s sha256=%s", r.Camera, r.At, filepath.Base(r.Path), r.SHA256))
+		}
+		return rs, err
 	}
 	perm, ok := methodPerm[method]
 	if !ok || !u.Role.Can(perm) {

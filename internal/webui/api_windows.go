@@ -388,6 +388,19 @@ func (a *App) handle(method string, raw json.RawMessage) (any, error) {
 			return nil, c.SetDigitalZoom(in.Zoom, in.X, in.Y)
 		}
 		return nil, nil
+	case "snapshot":
+		var in struct {
+			Kind string
+			Idx  int
+		}
+		_ = json.Unmarshal(raw, &in)
+		return a.snapshot(in.Kind, in.Idx)
+	case "snapshot.open":
+		d, err := snapshotDir()
+		if err == nil {
+			err = openFolder(d)
+		}
+		return nil, err
 	case "window.fullscreen":
 		var in struct{ On bool }
 		_ = json.Unmarshal(raw, &in)

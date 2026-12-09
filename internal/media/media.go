@@ -62,6 +62,9 @@ type Controls interface {
 	SetAudio(on bool, volume int) error
 	// SetDigitalZoom: zoom >= 1 (1 = off); panX/panY in -0.5..0.5 of the frame.
 	SetDigitalZoom(zoom, panX, panY float64) error
+	// Snapshot writes the current decoded frame (full resolution of the
+	// stream, no overlays) to path as JPEG.
+	Snapshot(path string) error
 }
 
 // Factory creates a player bound to a native window handle (HWND on Windows).

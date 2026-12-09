@@ -45,3 +45,10 @@
 - مؤشر رئيسي (master clock) + جلسة مستقلة لكل كاميرا على جهازها.
 - الانحراف = (وقت بدء البث + `playback-time` من mpv) − المؤشر. يُعاد التقديم إذا تجاوز 2 ثانية.
 - **هذا ليس تزامنًا على مستوى الفريم.** دقة القياس محدودة بدقة `playback-time`، ولا يعرف mpv الوقت المطلق المطبوع داخل الفيديو. إذا تخطّى الـNVR فجوة داخل نفس البث سيظهر انحراف ثم يُصحَّح.
+
+## 2026-12-09 — Snapshots allowed (change to the original "view only" constraint)
+The product owner approved saving still pictures. Scope: JPEG of the decoded
+frame only (live: selected tile; playback: selected lane or all lanes), saved
+to Pictures\NVRViewer, never overwriting. Each picture is recorded in the
+audit log with user, camera, video time and SHA-256. Video clip export / MP4 /
+local recording remain NOT allowed until decided separately.

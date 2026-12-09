@@ -253,6 +253,7 @@ header{background:linear-gradient(180deg,#0b1a2e,#081424)}
       <span class="row" style="gap:4px"><button id="bAudio" class="mini" title="" data-t="lv.audio">🔇</button><input type="range" id="lVol" min="0" max="100" value="60" style="width:80px" data-t="lv.vol"></span>
       <span class="row" style="gap:2px"><button id="dzIn" class="mini" data-t="lv.dzIn">🔍+</button><button id="dzOut" class="mini" data-t="lv.dzOut">🔍−</button><button id="dzL" class="mini">◀</button><button id="dzU" class="mini">▲</button><button id="dzD" class="mini">▼</button><button id="dzR" class="mini">▶</button></span>
       <button id="bFull" class="mini" data-t="lv.full">⛶</button>
+      <button id="bSnapL" class="mini" data-t="snap.live">📷</button><button class="mini snapDir" data-t="snap.folder">📁</button>
       <button id="bSaveLayout" data-perm="layouts" data-i="live.saveLayout"></button>
       <button id="bSaveGroup" data-perm="layouts" data-i="live.saveGroup"></button>
     </div>
@@ -289,6 +290,7 @@ header{background:linear-gradient(180deg,#0b1a2e,#081424)}
         <span class="bigtime" id="ptimeBig">--:--:--</span>
         <span class="sec" id="pdateBig"></span>
         <input type="time" id="pgo" step="1" style="width:130px" data-aria="pb.goto"><button id="bGo" data-i="pb.go"></button>
+        <button class="icon" id="bSnapP" data-aria="snap.pb">📷</button><button class="icon snapDir" data-aria="snap.folder">📁</button>
         <span class="grow"></span>
         <span id="spanBtns" class="row"></span>
         <button class="health" data-i="health.btn"></button>
@@ -406,6 +408,8 @@ const I18N = {
     'lv.audioHint': 'إن لم تسمع شيئًا: الصوت غير مفعّل على الكاميرا (Video/Audio ← Stream Type: Video&Audio)',
     'mdl.btn': 'موديلات الكاميرات', 'mdl.title': 'موديلات الكاميرات ({0})', 'mdl.model': 'الموديل', 'mdl.count': 'العدد', 'mdl.devices': 'الأجهزة', 'mdl.ptz': 'PTZ',
     'mdl.hint': 'علّم على الموديل الـPTZ. كل الكاميرات بهذا الموديل ستظهر بعلامة PTZ وفي فلتر «PTZ فقط».', 'mdl.byName': 'معروف أنه PTZ من اسم الموديل', 'mdl.unknown': '(الجهاز لم يرسل الموديل)',
+    'snap.live': 'لقطة للكاميرا المحددة (بدقة البث الحالي)', 'snap.pb': 'لقطة للكاميرا المحددة، أو لكل الكاميرات إن لم تحدد', 'snap.folder': 'فتح مجلد اللقطات',
+    'snap.ok': 'تم حفظ {0} لقطة في الصور ← NVRViewer ({1}) وتسجيلها في سجل التدقيق',
     'nav.events': 'التنبيهات', 'ev.today': 'أحداث آخر 24 ساعة', 'ev.sev.critical': 'حرجة', 'ev.sev.medium': 'متوسطة', 'ev.sev.info': 'معلوماتية',
     'ev.st.new': 'غير معالجة', 'ev.st.progress': 'تحت المتابعة', 'ev.st.closed': 'مغلقة', 'ev.filters': 'عوامل التصفية', 'ev.period': 'الفترة', 'ev.h24': 'آخر 24 ساعة', 'ev.d7': 'آخر 7 أيام', 'ev.d30': 'آخر 30 يومًا', 'ev.all': 'الكل',
     'ev.type': 'النوع', 'ev.source': 'المصدر', 'ev.assignee': 'المكلّف', 'ev.hideMotion': 'إخفاء أحداث الحركة', 'ev.searchPh': 'بحث في الأحداث (كاميرا، جهاز، وصف)',
@@ -531,6 +535,8 @@ const I18N = {
     'lv.audioHint': 'No sound? Audio is off on the camera (Video/Audio → Stream Type: Video&Audio)',
     'mdl.btn': 'Camera models', 'mdl.title': 'Camera models ({0})', 'mdl.model': 'Model', 'mdl.count': 'Cameras', 'mdl.devices': 'Devices', 'mdl.ptz': 'PTZ',
     'mdl.hint': 'Tick the PTZ models. Every camera of that model gets the PTZ badge and shows under “PTZ only”.', 'mdl.byName': 'Known PTZ from the model name', 'mdl.unknown': '(model not reported by the NVR)',
+    'snap.live': 'Snapshot of the selected camera (at the current stream resolution)', 'snap.pb': 'Snapshot of the selected camera, or all cameras if none is selected', 'snap.folder': 'Open snapshots folder',
+    'snap.ok': 'Saved {0} snapshot(s) to Pictures → NVRViewer ({1}) and recorded in the audit log',
     'nav.events': 'Events', 'ev.today': 'Events, last 24h', 'ev.sev.critical': 'Critical', 'ev.sev.medium': 'Medium', 'ev.sev.info': 'Info',
     'ev.st.new': 'Unhandled', 'ev.st.progress': 'In progress', 'ev.st.closed': 'Closed', 'ev.filters': 'Filters', 'ev.period': 'Period', 'ev.h24': 'Last 24 hours', 'ev.d7': 'Last 7 days', 'ev.d30': 'Last 30 days', 'ev.all': 'All',
     'ev.type': 'Type', 'ev.source': 'Source', 'ev.assignee': 'Assignee', 'ev.hideMotion': 'Hide motion events', 'ev.searchPh': 'Search events (camera, device, description)',
@@ -1538,6 +1544,16 @@ $('#bModels').onclick = async () => {
   await modal(t('mdl.title', rows.length), box, [[t('ok'), true, true]]);
   devCams();
 };
+// ---------- SNAPSHOT ----------
+async function doSnap(kind, idx) {
+  try {
+    const rs = await api('snapshot', {Kind: kind, Idx: idx});
+    toast(t('snap.ok', rs.length, rs.length ? rs[0].path.split('\\').pop() : ''));
+  } catch (e) { fail(e); }
+}
+$('#bSnapL').onclick = () => doSnap('live', live.sel);
+$('#bSnapP').onclick = () => doSnap('pb', pb.lane ?? -1);
+document.querySelectorAll('.snapDir').forEach(b => b.onclick = () => api('snapshot.open').catch(fail));
 // ---------- STREAM CHOICE (remembered per PC) ----------
 for (const [id, key] of [['lStream', 'nvr.liveStream'], ['pStream', 'nvr.pbStream']]) {
   try { const v = localStorage.getItem(key); if (v) $('#' + id).value = v; } catch (e) {}
